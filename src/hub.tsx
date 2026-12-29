@@ -260,6 +260,22 @@ function Outreach({
     </>
   );
 }
+export function ContactPaths({ anchor, ...props }: Props & { anchor: Row }) {
+  return (
+    <div className="cardPaths hub">
+      {props.people.length < 2 ? (
+        <section>
+          <p>Add another contact to explore paths.</p>
+          <button className="primary" onClick={props.add}>
+            New contact
+          </button>
+        </section>
+      ) : (
+        <Connections key={anchor.id} {...props} mapping anchor={anchor} />
+      )}
+    </div>
+  );
+}
 function Connections({
   people,
   all,
@@ -268,27 +284,28 @@ function Connections({
   visit,
   notify,
   mapping,
+  anchor,
   openEntry,
-}: Props & { mapping: boolean }) {
+}: Props & { mapping: boolean; anchor?: Row }) {
   const ids = new Map(people.map((p) => [p.id, p]));
   const links = all.filter(
     (r) => ["link", "intro"].includes(r.kind) && ids.has(r.a) && ids.has(r.b),
   );
   const graph = connections(people, links);
-  const [from, left] = useState(people[0].id),
-    [to, right] = useState(
-      () =>
-        people
-          .slice(0, 12)
-          .find(
-            (p) =>
-              p.id !== people[0].id &&
-              !graph.get(people[0].id)?.has(p.id) &&
-              path(graph, people[0].id, p.id).length > 2,
-          )?.id || people[1].id,
-    );
-  const a = ids.get(from) || people[0],
-    b = ids.get(to) || people[1];
+  const start = anchor || people[0];
+  const fallback = people.find((p) => p.id !== start.id)!;
+  const [from, left] = useState(start.id),
+    [to, right] = useState(() => {
+      const neighbors = graph.get(start.id)!;
+      for (const mid of neighbors.keys()) {
+        for (const end of graph.get(mid)!.keys()) {
+          if (end !== start.id && !neighbors.has(end)) return end;
+        }
+      }
+      return neighbors.keys().next().value || fallback.id;
+    });
+  const a = anchor || ids.get(from) || start,
+    b = ids.get(to) || fallback;
   const [reason, describe] = useState(""),
     [relation, label] = useState("Colleagues"),
     [scope, focus] = useState(""),
@@ -308,18 +325,20 @@ function Connections({
         onChange={(e) => set(e.target.value)}
       >
         {optional && <option value="">All contacts</option>}
-        {people.map((p) => (
-          <option value={p.id} key={p.id}>
-            {p.name}
-            {p.company ? " · " + p.company : ""}
-          </option>
-        ))}
+        {people
+          .filter((p) => p.id !== anchor?.id)
+          .map((p) => (
+            <option value={p.id} key={p.id}>
+              {p.name}
+              {p.company ? " · " + p.company : ""}
+            </option>
+          ))}
       </select>
     </label>
   );
   const pair = (
     <>
-      {selector(mapping ? "From" : "First person", a.id, left)}
+      {!anchor && selector(mapping ? "From" : "First person", a.id, left)}
       {selector(mapping ? "To" : "Second person", b.id, right)}
     </>
   );
@@ -356,9 +375,16 @@ function Connections({
   if (mapping)
     return (
       <>
-        <header>
-          <h1>Connection paths</h1>
-        </header>
+        {anchor ? (
+          <h3>
+            <Route />
+            Paths from {anchor.name}
+          </h3>
+        ) : (
+          <header>
+            <h1>Connection paths</h1>
+          </header>
+        )}
         <div className="tile pairing">
           {pair}
           {selectorLabel()}
@@ -408,6 +434,10 @@ function Connections({
                   ids.get(id)!,
                 )}
                 explore={(id) => {
+                  if (anchor) {
+                    right(id);
+                    return;
+                  }
                   right(a.id);
                   left(id);
                 }}

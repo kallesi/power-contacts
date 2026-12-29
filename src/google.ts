@@ -1,5 +1,11 @@
 import { workerUrl, exchange, Reconnect } from "./renewal";
-import { buildUpdate, type GooglePerson } from "./googleContact";
+import {
+  mergeGoogleFields,
+  googleValues,
+  keys as contactKeys,
+  buildUpdate,
+  type GooglePerson,
+} from "./googleContact";
 import { uniqueProfile } from "./shortcuts";
 import {
   change,
@@ -297,15 +303,7 @@ export async function importPeople(db: DB) {
           (p.urls || []).map((u: { value?: string }) => u.value || ""),
         ),
       };
-      // Preserve local edits until explicitly shared, even when reconnected.
-      for (const [field, value] of Object.entries(fresh)) {
-        const current = db[id]?.[field]?.[1];
-        const baseline = db[id]?.["google_" + field]?.[1];
-        if (current === undefined || current === baseline || field === "name")
-          next[field] = value;
-        next["google_" + field] = value;
-      }
-      change(db, id, next);
+      change(db, id, { ...next, ...mergeGoogleFields(db[id], fresh) });
       count++;
     }
     page = r.nextPageToken;
@@ -359,10 +357,17 @@ export async function writeGoogle(
       "Check Google Contacts before trying again. Google did not return the saved record.",
     );
   const local: Row = { googleResource: updated.resourceName };
-  for (const field of fields) local["google_" + field] = p[field];
-  if (fields.includes("name")) {
-    local.name = p.name;
-    local.localName = "";
+  const values = googleValues(updated);
+  for (const field of contactKeys) {
+    if (fields.includes(field)) {
+      const saved = values[field] || p[field];
+      local["google_" + field] = saved;
+      local[field] = saved;
+      local["conflict_" + field] = "";
+      if (field === "name") local.localName = "";
+    } else if (!before.resourceName) {
+      local["google_" + field] = values[field] || "";
+    }
   }
   return local;
 }

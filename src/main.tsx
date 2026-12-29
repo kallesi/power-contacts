@@ -1,6 +1,11 @@
 import { DetailField } from "./DetailField";
 import { parseWorker, workerUrl } from "./renewal";
-import { changesFor, type GooglePerson } from "./googleContact";
+import {
+  difference,
+  labels,
+  changesFor,
+  type GooglePerson,
+} from "./googleContact";
 import { ContactName } from "./ContactName";
 import { profileUrl, linkedIn, whatsapp } from "./shortcuts";
 import { updateApp } from "./update";
@@ -39,6 +44,7 @@ import {
   Check,
   Trash2,
   ChevronRight,
+  ChevronDown,
   RefreshCw,
   Layers,
   CloudOff,
@@ -77,7 +83,7 @@ import {
   nextPrompt,
 } from "./prompts";
 
-import { NetworkHub } from "./hub";
+import { NetworkHub, ContactPaths } from "./hub";
 import { Calendar, Relationship } from "./network";
 import { interaction, shift } from "./metrics";
 
@@ -142,6 +148,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     [criteria, refine] = useState<Row>({}),
     [collapsed, collapse] = useState(false),
     [syncStatus, setSyncStatus] = useState(""),
+    [draftFields, setDraftFields] = useState<Row>({}),
     [updateStatus, status] = useState(""),
     [promptTab, promptStart] = useState(0),
     [modal, dialog] = useState(stored && !restored ? "Unlock" : ""),
@@ -183,9 +190,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     due.map((e) => [e.person, e.date] as const).reverse(),
   );
   const byDate = filter === filters[2] ? nextDue : last;
+  const differences = "Google differences";
+  const hasDifferences = (p: Row) =>
+    Object.keys(labels).some((key) => difference(p, key));
   const list = people.filter(
     (r) =>
       (filter === filters[0] ||
+        (filter === differences && hasDifferences(r)) ||
         (filter === filters[1] && r.star) ||
         (filter === filters[2] && pending.has(r.id)) ||
         (filter === filters[3] && reconnect(r)) ||
@@ -240,12 +251,19 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   const person = list.find((r) => r.id === id) || list[0];
   const historyRows = events.filter((e) => e.person === person?.id);
   const locked = modal === "Unlock";
+  const quickGoogle = modal === "Google account";
+  const preferences = modal === "Settings" || quickGoogle;
+  const linked = quickGoogle
+    ? people.filter((p) => p.googleResource || p.id.startsWith("google-"))
+    : [];
+
   function popup(s: string, initial = 0) {
     promptStart(initial);
     if (busy && s) return;
     fail("");
     if (s) tell("");
     setSyncStatus("");
+    setDraftFields({});
     dialog(s);
     setEntry({});
   }
@@ -304,7 +322,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   useEffect(() => {
     if (
       (!demo && client && localStorage.pcAccount) ||
-      modal === "Settings" ||
+      preferences ||
       modal === "Get started" ||
       modal === "Google setup"
     )
@@ -338,7 +356,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   }, [db, modal, busy, demo]);
   async function perform(action: string, pass = "", changes?: DB) {
     if (busy) return;
-    const settingsSync = modal === "Settings" && action === "connect";
+    const settingsSync = preferences && action === "connect";
     if (settingsSync) setSyncStatus("Syncing Google…");
     wait(true);
     fail("");
@@ -451,7 +469,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       popup("");
       return;
     }
-    if (modal === "Settings" || modal === "Lists") return;
+    if (preferences || modal === "Lists") return;
     const action =
       (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "";
     if (modal === "Google setup") {
@@ -638,7 +656,39 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       {client ? "Google connection settings" : "Set up Google OAuth"}
     </button>
   );
+  const networkProps = {
+    all,
+    busy,
+    save: edit,
+    openEntry: editEvent,
+    notify: tell,
+    events,
+    people,
+    visit: openPerson,
+    add: () => popup("New contact"),
+  };
   const r = person;
+  function fieldNotice(field: string, value?: string, withLabel = false) {
+    if (!r) return null;
+    const diff = difference(r, field, value);
+    if (!diff) return null;
+    return (
+      <span
+        className={"fieldDiff" + (diff.conflict ? " conflict" : "")}
+        data-field={field}
+      >
+        <b>
+          {withLabel ? labels[field as keyof typeof labels] + " · " : ""}
+          {diff.conflict
+            ? "Both changed"
+            : (value ?? r[field])
+              ? "Edited locally"
+              : "Cleared locally"}
+        </b>
+        <span>Last Google value · {diff.google || "Empty"}</span>
+      </span>
+    );
+  }
   const profile = r ? linkedIn(r, historyRows) : "";
   const chat = r
     ? whatsapp(r.phone) ||
@@ -650,7 +700,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     const saved = await edit(
       key,
       key.startsWith("google-") || person.googleResource
-        ? { localName: value }
+        ? { localName: value === person.google_name ? "" : value }
         : { name: value },
     );
     if (saved) {
@@ -763,9 +813,15 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
               {start}
             </>
           ) : (
-            <button onClick={() => popup("Settings")}>
+            <button
+              className="googleTrigger"
+              title="Google account"
+              aria-haspopup="dialog"
+              onClick={() => popup("Google account")}
+            >
               {account ? <Cloud /> : <CloudOff />}
               Google · {authText}
+              <ChevronDown />
             </button>
           )}
           {settings}
@@ -802,17 +858,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
             visit={openPerson}
           />
         ) : page === "Network" ? (
-          <NetworkHub
-            all={all}
-            busy={busy}
-            save={edit}
-            openEntry={editEvent}
-            notify={tell}
-            events={events}
-            people={people}
-            visit={openPerson}
-            add={() => popup("New contact")}
-          />
+          <NetworkHub {...networkProps} />
         ) : (
           <>
             <header>
@@ -966,8 +1012,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     {people.length ? "View all contacts" : "Add a contact"}
                   </button>
                   {!demo && (
-                    <button className="link" onClick={() => popup("Settings")}>
-                      {account ? "Google settings" : "Connect Google"}
+                    <button
+                      className="link"
+                      onClick={() => popup("Google account")}
+                    >
+                      {account ? "Google account" : "Connect Google"}
                     </button>
                   )}
                 </div>
@@ -1045,7 +1094,10 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   save={rename}
                   busy={busy}
                 />
+                {fieldNotice("name", undefined, true)}
                 <p>{[r.role, r.company].filter(Boolean).join(" at ")}</p>
+                {fieldNotice("role", undefined, true)}
+                {fieldNotice("company", undefined, true)}
                 <div className="chips">
                   {circles(r).map((c) => (
                     <button key={c} onClick={() => view("● " + c)}>
@@ -1127,17 +1179,20 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
               </div>
             </div>
             <div className="tabs">
-              {["Overview", "Relationship", "Activity", "Notes"].map((t) => (
-                <button
-                  key={t}
-                  className={t === tab ? "active" : ""}
-                  onClick={() => setTab(t)}
-                >
-                  {t}
-                </button>
-              ))}
+              {["Overview", "Relationship", "Paths", "Activity", "Notes"].map(
+                (t) => (
+                  <button
+                    key={t}
+                    className={t === tab ? "active" : ""}
+                    onClick={() => setTab(t)}
+                  >
+                    {t}
+                  </button>
+                ),
+              )}
             </div>
             <div className="cards">
+              {tab === "Paths" && <ContactPaths {...networkProps} anchor={r} />}
               {tab === "Relationship" && (
                 <Relationship
                   r={r}
@@ -1193,6 +1248,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                         label={label}
                         type={type}
                         value={r[field]}
+                        notice={fieldNotice(field)}
                         busy={busy}
                         tell={tell}
                         save={(value) => saveDetail(field, value)}
@@ -1307,7 +1363,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       </main>
       {modal && (
         <div
-          className="shade"
+          className={quickGoogle ? "shade accountShade" : "shade"}
           onClick={(e) => {
             if (e.target === e.currentTarget && !locked && !busy) popup("");
           }}
@@ -1317,7 +1373,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
             className={
               modal === "Relationship profile"
                 ? "profileForm"
-                : modal === "Settings"
+                : preferences
                   ? "preferences"
                   : ""
             }
@@ -1374,7 +1430,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                           <input
                             type="checkbox"
                             name="share"
-                            defaultChecked
+                            defaultChecked={!d.conflict}
                             value={d.key}
                             onClick={(e) => {
                               if (
@@ -1385,7 +1441,12 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                             }}
                           />
                           <span>
-                            <b>{d.label}</b>
+                            <b>
+                              {d.label}
+                              {d.conflict
+                                ? " · Google changed · Review before sending"
+                                : ""}
+                            </b>
                             {d.before && <small>Google · {d.before}</small>}
                             {d.value}
                           </span>
@@ -1453,12 +1514,25 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       Reset filters
                     </button>
                   </>
-                ) : modal === "Settings" ? (
+                ) : preferences ? (
                   <>
                     <div className="googleBox">
                       <div className="connectionTitle" role="status">
                         {account ? <Cloud /> : <CloudOff />}
-                        <strong>{demo ? "Demo workspace" : "Google"}</strong>
+                        {!demo && !quickGoogle ? (
+                          <button
+                            type="button"
+                            className="googleJump"
+                            onClick={() => popup("Google account")}
+                          >
+                            Google
+                            <ChevronRight />
+                          </button>
+                        ) : (
+                          <strong>
+                            {demo ? "Demo workspace" : "Contacts & Drive"}
+                          </strong>
+                        )}
                         {!demo && (
                           <span
                             className={
@@ -1502,7 +1576,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                             </p>
                           )}
                           {localStorage.pcDirty && localStorage.pcAccount && (
-                            <p>Local changes waiting to sync</p>
+                            <p>Vault changes waiting for Drive sync</p>
                           )}
                           {syncStatus && <p role="status">{syncStatus}</p>}
                           {error && (
@@ -1538,110 +1612,138 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       </div>
                       {setup}
                     </div>
-                    <div className="prefGroup">
-                      <Appearance />
-                    </div>
-                    {!demo && (
-                      <div className="prefGroup">
-                        <h3>Vault &amp; security</h3>
-                        {trustOption}
-                        <div className="prefActions">
-                          {" "}
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const a = document.createElement("a");
-                              a.href = URL.createObjectURL(
-                                new Blob([JSON.stringify(await packet())]),
-                              );
-                              a.download = "power-contacts-" + date() + ".json";
-                              a.click();
-                              setTimeout(
-                                () => URL.revokeObjectURL(a.href),
-                                5000,
-                              );
-                            }}
-                          >
-                            <Download />
-                            Encrypted backup
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                await trustDevice(false);
-                                location.reload();
-                              } catch {
-                                fail(
-                                  "Could not clear the device key. Vault is still unlocked.",
-                                );
-                              }
-                            }}
-                          >
-                            <Lock />
-                            Lock vault
-                          </button>
+                    {quickGoogle ? (
+                      <div className="syncSummary">
+                        <div>
+                          <Users />
+                          Linked contacts <b>{linked.length}</b>
                         </div>
-                      </div>
-                    )}
-                    <div className="prefGroup">
-                      <h3>Application</h3>
-                      <div className="prefActions">
-                        {" "}
                         <button
-                          className="outline"
                           type="button"
-                          onClick={async () => {
-                            wait(true);
-                            status("Checking GitHub Pages…");
-                            try {
-                              status(await updateApp());
-                            } catch {
-                              status(
-                                "Couldn’t update. Check your connection and retry.",
-                              );
-                            } finally {
-                              wait(false);
-                            }
-                          }}
+                          onClick={() => view(differences)}
+                          disabled={!linked.some(hasDifferences)}
                         >
-                          <RefreshCw />
-                          Update app
+                          <Pencil />
+                          Google differences{" "}
+                          <b>{linked.filter(hasDifferences).length}</b>
+                          <ChevronRight />
                         </button>
-                      </div>
-                      {updateStatus && <p role="status">{updateStatus}</p>}
-                      <details>
-                        <summary>Install this app</summary>
                         <p>
-                          On iPhone, use Safari’s Share → Add to Home Screen. In
-                          Chrome, choose Install from the browser menu.
+                          Compared with your last Google sync. To send changes,
+                          open a contact and choose Save to Google.
                         </p>
-                      </details>
-                      {!demo && (
-                        <details>
-                          <summary>Remove local data</summary>
-                          <p>
-                            Removes the vault from this device only. Back up
-                            unsynced changes first.
-                          </p>{" "}
-                          <button
-                            type="button"
-                            className="danger"
-                            onClick={async () => {
-                              if (
-                                confirm(
-                                  "Remove the encrypted vault from this device? Unsynced changes will be lost. Save a backup first. Google Drive is unaffected.",
-                                ) &&
-                                prompt("Type REMOVE to confirm") === "REMOVE"
-                              )
-                                await forget();
-                            }}
-                          >
-                            Remove from this device
-                          </button>
-                        </details>
-                      )}
-                    </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="prefGroup">
+                          <Appearance />
+                        </div>
+                        {!demo && (
+                          <div className="prefGroup">
+                            <h3>Vault &amp; security</h3>
+                            {trustOption}
+                            <div className="prefActions">
+                              {" "}
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const a = document.createElement("a");
+                                  a.href = URL.createObjectURL(
+                                    new Blob([JSON.stringify(await packet())]),
+                                  );
+                                  a.download =
+                                    "power-contacts-" + date() + ".json";
+                                  a.click();
+                                  setTimeout(
+                                    () => URL.revokeObjectURL(a.href),
+                                    5000,
+                                  );
+                                }}
+                              >
+                                <Download />
+                                Encrypted backup
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await trustDevice(false);
+                                    location.reload();
+                                  } catch {
+                                    fail(
+                                      "Could not clear the device key. Vault is still unlocked.",
+                                    );
+                                  }
+                                }}
+                              >
+                                <Lock />
+                                Lock vault
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        <div className="prefGroup">
+                          <h3>Application</h3>
+                          <div className="prefActions">
+                            {" "}
+                            <button
+                              className="outline"
+                              type="button"
+                              onClick={async () => {
+                                wait(true);
+                                status("Checking GitHub Pages…");
+                                try {
+                                  status(await updateApp());
+                                } catch {
+                                  status(
+                                    "Couldn’t update. Check your connection and retry.",
+                                  );
+                                } finally {
+                                  wait(false);
+                                }
+                              }}
+                            >
+                              <RefreshCw />
+                              Update app
+                            </button>
+                          </div>
+                          {updateStatus && <p role="status">{updateStatus}</p>}
+                          <details>
+                            <summary>Install this app</summary>
+                            <p>
+                              On iPhone, use Safari’s Share → Add to Home
+                              Screen. In Chrome, choose Install from the browser
+                              menu.
+                            </p>
+                          </details>
+                          {!demo && (
+                            <details>
+                              <summary>Remove local data</summary>
+                              <p>
+                                Removes the vault from this device only. Back up
+                                unsynced changes first.
+                              </p>{" "}
+                              <button
+                                type="button"
+                                className="danger"
+                                onClick={async () => {
+                                  if (
+                                    confirm(
+                                      "Remove the encrypted vault from this device? Unsynced changes will be lost. Save a backup first. Google Drive is unaffected.",
+                                    ) &&
+                                    prompt("Type REMOVE to confirm") ===
+                                      "REMOVE"
+                                  )
+                                    await forget();
+                                }}
+                              >
+                                Remove from this device
+                              </button>
+                            </details>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </>
                 ) : modal === "Lists" ? (
                   <>
@@ -1889,6 +1991,12 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                                   : "text"
                             }
                             required={f === "name"}
+                            onChange={(e) =>
+                              setDraftFields({
+                                ...draftFields,
+                                [f]: e.target.value.trim(),
+                              })
+                            }
                             defaultValue={modal === "Edit contact" ? r[f] : ""}
                             placeholder={
                               f === "phone"
@@ -1900,6 +2008,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                                     : ""
                             }
                           />
+                          {modal === "Edit contact" &&
+                            fieldNotice(f, draftFields[f])}
                         </label>
                       ))}
                     <button className="primary">Save contact</button>
@@ -1996,8 +2106,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 )}
               </fieldset>
             )}
-            {busy && modal !== "Settings" && <p>Working…</p>}
-            {error && (modal !== "Settings" || demo) && (
+            {busy && !preferences && <p>Working…</p>}
+            {error && (!preferences || demo) && (
               <p className="danger" role="alert">
                 {error}
               </p>

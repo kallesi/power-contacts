@@ -173,11 +173,21 @@ small {
   min-height: 28px;
   padding: 4px 8px;
 }
-.account button:last-child {
+.account .settingsTab {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  background: #ffffff10;
+  display: grid;
+  place-content: center;
   font-size: 0;
   gap: 0;
 }
-.account button:last-child svg {
+.account .settingsTab i {
+  display: none;
+}
+.account .settingsTab svg {
   width: 18px;
   height: 18px;
 }

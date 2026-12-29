@@ -1,4 +1,4 @@
-import type { Row } from "./data";
+import type { Row, DB } from "./data";
 export const labels = {
   name: "Name",
   phone: "Phone",
@@ -7,7 +7,7 @@ export const labels = {
   role: "Job title",
   city: "City",
 };
-const keys = Object.keys(labels) as (keyof typeof labels)[];
+export const keys = Object.keys(labels) as (keyof typeof labels)[];
 type Value = Record<string, string>;
 export type GooglePerson = {
   resourceName?: string;
@@ -19,8 +19,8 @@ export type GooglePerson = {
   organizations?: Value[];
   addresses?: Value[];
 };
-export function changesFor(p: Row, before: GooglePerson) {
-  const old = {
+export function googleValues(before: GooglePerson) {
+  return {
     name: before.names?.[0]?.displayName,
     phone: before.phoneNumbers?.[0]?.value,
     email: before.emailAddresses?.[0]?.value,
@@ -28,10 +28,49 @@ export function changesFor(p: Row, before: GooglePerson) {
     role: before.organizations?.[0]?.title,
     city: before.addresses?.[0]?.city,
   };
+}
+export function difference(p: Row, field: string, value = p[field] || "") {
+  const google = p["google_" + field];
+  if (
+    !keys.some((k) => k === field) ||
+    google === undefined ||
+    value === google
+  )
+    return;
+  return { google, conflict: !!p["conflict_" + field] };
+}
+
+// Compare both sides with the previous import before advancing the baseline.
+export function mergeGoogleFields(row: DB[string] | undefined, fresh: Row) {
+  const next: Row = {};
+  for (const field of keys) {
+    const value = fresh[field] || "";
+    const baseline = row?.["google_" + field]?.[1];
+    const current =
+      (field === "name" && row?.localName?.[1]) || row?.[field]?.[1];
+    const edited =
+      current !== undefined && current !== baseline && current !== value;
+    if (!edited || field === "name") next[field] = value;
+    if (field === "name" && !edited && row?.localName?.[1]) next.localName = "";
+    const flag = "conflict_" + field;
+    if (edited && baseline !== undefined && baseline !== value)
+      next[flag] = "yes";
+    else if (!edited && row?.[flag]?.[1]) next[flag] = "";
+    next["google_" + field] = value;
+  }
+  return next;
+}
+export function changesFor(p: Row, before: GooglePerson) {
+  const old = googleValues(before);
   return keys
     .filter((k) => p[k] && p[k] !== old[k])
     .map((k) => ({
       key: k,
+      conflict:
+        !!before.resourceName &&
+        (!!p["conflict_" + k] ||
+          (p["google_" + k] !== undefined &&
+            p["google_" + k] !== (old[k] || ""))),
       label: labels[k],
       before: old[k] || "",
       value: p[k],

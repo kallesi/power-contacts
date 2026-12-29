@@ -1,6 +1,57 @@
 import { useState } from "react";
 import {
   UserRound,
+  Brain,
+  Users,
+  ChartColumn,
+  Palette,
+  Wrench,
+  Search,
+  Feather,
+  ArrowRight,
+  Smile,
+  Laugh,
+  Phone,
+  Coffee,
+  Video,
+  BriefcaseBusiness,
+  MessagesSquare,
+  Plane,
+  Trophy,
+  Utensils,
+  Music,
+  BookOpen,
+  Trees,
+  Camera,
+  Code,
+  TrendingUp,
+  PenTool,
+  Dumbbell,
+  GraduationCap,
+  Globe,
+  House,
+  Gamepad2,
+  Rocket,
+  UserPlus,
+  HeartPulse,
+  Truck,
+  Brush,
+  Compass,
+  Coins,
+  Mic,
+  Megaphone,
+  MapPin,
+  ClipboardCheck,
+  Sparkles,
+  HandHeart,
+  Clock3,
+  MessageSquareText,
+  Ear,
+  ThumbsUp,
+  Share2,
+  PartyPopper,
+  CalendarClock,
+  SlidersHorizontal,
   Heart,
   Mail,
   Handshake,
@@ -189,6 +240,89 @@ const groups = [
     ],
   },
 ];
+const topicIcons = [
+  GraduationCap,
+  UserPlus,
+  Compass,
+  Coins,
+  TrendingUp,
+  Mic,
+  PenTool,
+  Megaphone,
+  Code,
+  Handshake,
+  MapPin,
+  Camera,
+];
+const icons: Record<string, (typeof UserRound)[]> = {
+  personality: [
+    Brain,
+    Users,
+    ChartColumn,
+    Palette,
+    Wrench,
+    Search,
+    Feather,
+    ArrowRight,
+    Smile,
+    Laugh,
+  ],
+  channel: [
+    Mail,
+    MessageCircle,
+    Phone,
+    Coffee,
+    Video,
+    BriefcaseBusiness,
+    MessagesSquare,
+  ],
+  interests: [
+    Plane,
+    Trophy,
+    Utensils,
+    Music,
+    BookOpen,
+    Trees,
+    Palette,
+    Camera,
+    Code,
+    TrendingUp,
+    PenTool,
+    Dumbbell,
+  ],
+  context: [
+    BriefcaseBusiness,
+    Users,
+    Mic,
+    GraduationCap,
+    Globe,
+    Handshake,
+    House,
+    Gamepad2,
+  ],
+  goal: [
+    BriefcaseBusiness,
+    Rocket,
+    BookOpen,
+    UserPlus,
+    House,
+    HeartPulse,
+    Truck,
+    Brush,
+  ],
+  seeks: topicIcons,
+  provides: topicIcons,
+  ask: [BriefcaseBusiness, ClipboardCheck, Sparkles, Plane, HandHeart],
+  appreciate: [Clock3, Lightbulb, Handshake, MessageSquareText, ThumbsUp, Ear],
+  offer: [
+    UserPlus,
+    Share2,
+    MessagesSquare,
+    ThumbsUp,
+    CalendarClock,
+    PartyPopper,
+  ],
+};
 const field = (key: string) => key + "Choices";
 export const searchable = groups.flatMap((g) => [g.key, field(g.key)]);
 const choices = (r: Row, key: string) =>
@@ -232,13 +366,15 @@ function Prompt({ r, g }: { r: Row; g: (typeof groups)[number] }) {
   const [picked, set] = useState(choices(r, key)),
     [notes, write] = useState(!!r[key]);
   return (
-    <section className="question">
+    <section className="question" data-prompt={key}>
       <h3>
         <Icon />
         {title}
+        {!!picked.length && <small>{picked.length} selected</small>}
       </h3>
       <div className="picks">
-        {options.map((option) => {
+        {options.map((option, i) => {
+          const Symbol = icons[key][i] || Icon;
           const active = picked.includes(option);
           return (
             <button
@@ -253,8 +389,11 @@ function Prompt({ r, g }: { r: Row; g: (typeof groups)[number] }) {
                 )
               }
             >
-              {active && <Check />}
-              {option}
+              <span className="symbol">
+                <Symbol />
+              </span>
+              <span>{option}</span>
+              {active && <Check className="picked" />}
             </button>
           );
         })}
@@ -319,7 +458,9 @@ export function ProfileForm({
           }
         }}
       >
-        <p>{r.name} · Select any that fit. Everything is optional.</p>
+        <p>
+          <b>{r.name}</b> · Select any that fit
+        </p>
         {sections.map(([name], i) => (
           <div key={name} hidden={i !== tab}>
             {i === 1 && (
@@ -349,7 +490,7 @@ export function ProfileForm({
               </div>
             )}
             {i === 2 && (
-              <section className="question">
+              <section className="question cadencePicker">
                 <h3>
                   <CalendarDays />
                   How often should you check in?
@@ -365,7 +506,7 @@ export function ProfileForm({
                         customize(false);
                       }}
                     >
-                      {v} days
+                      <b>{v}</b> days
                     </button>
                   ))}
                   <button
@@ -373,6 +514,7 @@ export function ProfileForm({
                     aria-pressed={custom}
                     onClick={() => customize(true)}
                   >
+                    <SlidersHorizontal />
                     Custom
                   </button>
                 </div>

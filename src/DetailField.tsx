@@ -4,6 +4,7 @@ import { Check, Copy, Pencil, X, type LucideIcon } from "lucide-react";
 
 export function DetailField({
   icon: Icon,
+  notice,
   label,
   value = "",
   type = "text",
@@ -12,6 +13,7 @@ export function DetailField({
   tell,
 }: {
   icon: LucideIcon;
+  notice?: React.ReactNode;
   label: string;
   value?: string;
   type?: string;
@@ -75,6 +77,7 @@ export function DetailField({
             </button>
           </InlineEditor>
         )}
+        {notice}
       </div>
       {draft === null && value && (
         <button

@@ -113,6 +113,14 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             p.fill('input[aria-label=Phone]', '+358409876543')
             p.get_by_title('Save Phone').click()
             p.locator('a[href="tel:+358409876543"]').wait_for()
+            assert '040 1234567' in p.locator('.fieldDiff[data-field=phone]').inner_text()
+            person['phoneNumbers'][0]['value']='040 2222222'
+            p.locator('.googleTrigger').click()
+            assert p.locator('.syncSummary button b').inner_text()=='1'
+            assert not p.locator('.prefGroup').count()
+            p.locator('.syncSummary button').click()
+            assert p.locator('.line').count()==1
+            click('All contacts')
             click('Add note')
             p.fill('textarea','private note')
             click('Save')
@@ -123,10 +131,15 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             sync_in_settings('Sync now')
             assert p.locator('.nameButton').inner_text()=='New Name'
             assert p.locator('.whatsapp').get_attribute('href')=='https://wa.me/358409876543'
+            assert 'Both changed' in p.locator('.fieldDiff[data-field=phone]').inner_text()
+            assert 'Edited locally' in p.locator('.fieldDiff[data-field=name]').inner_text()
             click('Save to Google')
+            assert not p.locator('input[value=phone]').is_checked()
+            p.locator('input[value=phone]').check()
             assert writes==[]
             click('Update Google contact')
             p.locator('form').wait_for(state='hidden')
+            assert not p.locator('.fieldDiff').count()
             p.get_by_title('New contact').click()
             p.fill('input[name=name]','Z Local')
             click('Save contact')

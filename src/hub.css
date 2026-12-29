@@ -663,3 +663,49 @@
     }
   }
 }
+.cardPaths {
+  --gap: 12px;
+  overflow-wrap: anywhere;
+}
+.cardPaths .pathLayout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cardPaths .pairing {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px;
+}
+.cardPaths .pairing label:first-child {
+  grid-column: 1/-1;
+}
+.cardPaths .pairing select {
+  font-size: 16px;
+}
+.cardPaths .tile {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px;
+}
+.cardPaths .tile h3 {
+  padding: 0 10px;
+  border: 0;
+}
+.cardPaths .neighbor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cardPaths .personLink {
+  min-width: 0;
+}
+.profile .tabs {
+  padding-inline: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.profile .tabs button {
+  padding-inline: 3px;
+  white-space: nowrap;
+  min-width: max-content;
+}

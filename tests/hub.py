@@ -15,6 +15,13 @@ with sync_playwright() as pw:
     assert p.locator('.directory header').bounding_box()['y']==59
     hit('Amelia Chen')
     assert p.locator('.cover').bounding_box()['y']>=59
+    hit('Paths')
+    p.select_option('.cardPaths [aria-label=To]',value='5')
+    assert p.locator('.cardPaths .chain .personLink').count()==4
+    assert 'Amelia Chen' in p.locator('.cardPaths .chain .personLink').first.inner_text()
+    for width in [320,390]:
+        p.set_viewport_size({'width':width,'height':844})
+        assert p.locator('.cardPaths').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
     p.go_back()
     hit('Network')
     section('Introductions')

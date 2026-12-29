@@ -655,3 +655,240 @@ select option {
     flex-basis: 100%;
   }
 }
+.fieldDiff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 7px;
+  margin: 3px 0 6px;
+  padding: 4px 7px;
+  font-size: 11px;
+  line-height: 1.45;
+  text-transform: none;
+  border-left: 3px solid light-dark(#c17a09, #e5a645);
+  border-radius: 3px;
+  background: light-dark(#fff6df, #392d1e);
+  color: light-dark(#814800, #ffcf81);
+  overflow-wrap: anywhere;
+}
+.fieldDiff.conflict {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  border-color: var(--danger);
+}
+.fieldDiff span {
+  color: var(--secondary);
+}
+@media (min-width: 741px) and (min-height: 501px) {
+  .profileForm {
+    width: min(640px, 95vw);
+  }
+}
+.profileForm .questions {
+  padding: 12px 5px 5px 2px;
+  scroll-padding-block: 12px;
+}
+.questions p b {
+  color: var(--ink);
+}
+.editor .question {
+  --accent: var(--blue);
+}
+.editor
+  .question:is(
+    [data-prompt="appreciate"],
+    [data-prompt="interests"],
+    [data-prompt="goal"]
+  ) {
+  --accent: light-dark(#984a13, #ffb777);
+}
+.editor
+  .question:is(
+    [data-prompt="offer"],
+    [data-prompt="channel"],
+    [data-prompt="provides"]
+  ) {
+  --accent: light-dark(#007865, #5ed7bb);
+}
+.editor .question:is([data-prompt="personality"], [data-prompt="seeks"]) {
+  --accent: light-dark(#6940bd, #beacff);
+}
+.editor .question h3 svg {
+  color: var(--accent);
+  height: 18px;
+  width: 18px;
+}
+.editor .question h3 small {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--accent);
+}
+.editor .picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.editor [data-prompt="ask"] .picks {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.editor [data-prompt="ask"] .picks button:last-child {
+  grid-column: 1/-1;
+}
+.editor .picks button {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  min-height: 46px;
+  border-radius: 8px;
+  border-color: var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.editor .picks button[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.editor .picks .symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  color: var(--accent);
+}
+.editor .symbol svg {
+  width: 16px;
+  height: 16px;
+}
+.editor .picks button[aria-pressed="true"] .symbol {
+  background: var(--accent);
+  color: var(--surface);
+}
+.editor .picked {
+  position: absolute;
+  top: -4px;
+  right: -3px;
+  background: var(--accent);
+  color: var(--surface);
+  stroke-width: 3;
+  border-radius: 50%;
+  padding: 2px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.editor .cadencePicker .picks {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.editor .cadencePicker button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 6px 1px;
+}
+.editor .cadencePicker b {
+  font-size: 17px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.editor .cadencePicker button[aria-pressed="true"] {
+  background: var(--action);
+  color: white;
+  border-color: transparent;
+}
+.editor .cadencePicker button[aria-pressed="true"] b {
+  color: inherit;
+}
+@media (hover: hover) {
+  .editor .picks button:hover {
+    border-color: var(--accent);
+  }
+}
+@media (max-width: 540px) {
+  .editor .picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .editor [data-prompt="ask"] .picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor .picks button {
+    gap: 6px;
+    font-size: 12px;
+    padding: 6px;
+    overflow-wrap: anywhere;
+  }
+  .editor .cadencePicker .picks {
+    gap: 4px;
+  }
+  .editor .cadencePicker button {
+    padding: 6px 0;
+    font-size: 10px;
+    gap: 2px;
+  }
+  .editor .segments button {
+    font-size: 11px;
+  }
+}
+.account .googleTrigger {
+  padding: 0 10px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #ffffff30;
+  background: #ffffff0b;
+  color: #f2f7ff;
+  font-weight: 500;
+}
+.googleTrigger svg:last-child {
+  width: 13px;
+}
+.googleJump {
+  font-weight: 650;
+  gap: 3px;
+  padding: 0;
+  min-height: 26px;
+}
+.connectionTitle .googleJump svg {
+  width: 14px;
+  color: var(--muted);
+}
+.syncSummary > div,
+.syncSummary > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 0;
+  font-size: 13px;
+}
+.syncSummary > button {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--blue);
+}
+.syncSummary b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.syncSummary button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+@media (min-width: 741px) and (min-height: 501px) {
+  .accountShade {
+    place-items: start end;
+    padding: 50px 60px 0 0;
+    background: #071e321a;
+  }
+  .accountShade .preferences {
+    width: 345px;
+    padding-inline: 16px;
+    max-height: calc(100dvh - 60px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+}
