@@ -1,3 +1,4 @@
+import { InlineEditor } from "./InlineEditor";
 import { useState, useRef } from "react";
 import { Check, Copy, Pencil, X, type LucideIcon } from "lucide-react";
 
@@ -40,7 +41,7 @@ export function DetailField({
             <Pencil />
           </button>
         ) : (
-          <div className="nameEditor">
+          <InlineEditor commit={commit}>
             <input
               ref={input}
               aria-label={label}
@@ -50,7 +51,10 @@ export function DetailField({
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return;
-                if (e.key === "Escape") setDraft(null);
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setDraft(null);
+                }
                 if (e.key === "Enter") void commit();
               }}
             />
@@ -69,7 +73,7 @@ export function DetailField({
             >
               <X />
             </button>
-          </div>
+          </InlineEditor>
         )}
       </div>
       {draft === null && value && (

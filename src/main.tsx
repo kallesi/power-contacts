@@ -370,7 +370,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         view(filters[0]);
         navigator.storage?.persist?.().catch(() => {});
       }
-      if (action !== "auto") popup("");
+      if (action !== "auto" && modal) popup("");
       return true;
     } catch (err) {
       const message =
@@ -596,6 +596,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     : "";
   async function rename(value: string) {
     const key = person.id;
+    pick(key);
     const saved = await edit(
       key,
       key.startsWith("google-") || person.googleResource
@@ -603,7 +604,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         : { name: value },
     );
     if (saved) {
-      pick(key);
       if (q) search("");
       tell("Name updated");
     }
@@ -613,8 +613,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   const reminder = due.find((e) => e.person === r?.id);
   async function saveDetail(field: string, value: string) {
     const key = r.id;
-    if (!(await edit(key, { [field]: value }))) return false;
     pick(key);
+    if (!(await edit(key, { [field]: value }))) return false;
     if (q) search("");
     if (field === "city" && criteria.city) refine({ ...criteria, city: "" });
     tell(

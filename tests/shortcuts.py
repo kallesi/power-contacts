@@ -11,8 +11,15 @@ with sync_playwright() as pw:
     for label,value in [('Email','test@example.org'),('Location','Helsinki')]:
         p.get_by_title('Edit '+label).click()
         p.fill('input[aria-label='+label+']',value)
-        p.get_by_title('Save '+label).click()
+        if label=='Email':
+            p.locator('.summary p').tap()
+        else:
+            p.get_by_title('Save '+label).click()
         p.get_by_title('Edit '+label).get_by_text(value).wait_for()
+    assert p.locator('.whatsapp').get_attribute('href')=='https://wa.me/14155550128'
+    p.get_by_title('Edit Phone').click()
+    p.fill('input[aria-label=Phone]', '+358401234567')
+    p.get_by_title('Cancel Phone').tap()
     assert p.locator('.whatsapp').get_attribute('href')=='https://wa.me/14155550128'
     assert not p.locator('.linkedin').count()
     hit('Add note')
@@ -24,6 +31,9 @@ with sync_playwright() as pw:
     p.keyboard.press('Escape')
     p.locator('.nameButton').click()
     assert p.input_value('.nameEditor input')=='Amelia Chen'
+    p.fill('.nameEditor input','First Edit')
+    p.locator('.summary p').click()
+    p.locator('.nameButton').get_by_text('First Edit').click()
     p.fill('.nameEditor input','Alex Doe')
     p.keyboard.press('Enter')
     p.locator('.nameButton').get_by_text('Alex Doe').wait_for()

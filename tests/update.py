@@ -32,7 +32,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
     p.get_by_text('Update test',exact=True).first.wait_for()
     p.get_by_title('Edit Phone').click()
     p.fill('input[aria-label=Phone]', '+358401234567')
-    p.get_by_title('Save Phone').click()
+    p.get_by_text('Contact details',exact=True).click()
     p.locator('.whatsapp').wait_for()
     ctx=p.context
     url=p.url

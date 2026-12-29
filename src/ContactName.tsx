@@ -1,3 +1,4 @@
+import { InlineEditor } from "./InlineEditor";
 import { useState } from "react";
 import { Check, Pencil, X } from "lucide-react";
 
@@ -30,7 +31,7 @@ export function ContactName({
     if (value === name || (await save(value))) setDraft(null);
   }
   return (
-    <div className="nameEditor">
+    <InlineEditor commit={commit}>
       <input
         aria-label="Contact name"
         autoComplete="off"
@@ -65,6 +66,6 @@ export function ContactName({
       >
         <X />
       </button>
-    </div>
+    </InlineEditor>
   );
 }
