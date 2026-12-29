@@ -19,7 +19,8 @@ with sync_playwright() as pw:
     for width in [1440,390]:
         p.set_viewport_size({'width':width,'height':750})
         p.get_by_title('Filters').click()
-        p.select_option('select[name=city]',label='London')
+        p.get_by_role('combobox',name='city').fill('Lon')
+        p.get_by_role('option',name='London').click()
         p.get_by_text('Apply filters').click()
         assert p.locator('.line').count()==3
         p.get_by_title('Filters').click()

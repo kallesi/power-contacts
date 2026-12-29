@@ -1,3 +1,4 @@
+import { Picker, contacts } from "./Picker";
 import {
   Circles,
   CirclePicker,
@@ -580,7 +581,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         visit(key);
       }
     } else if (v.text) {
-      const dataOwner = v.person || entry.person || person?.id;
+      const dataOwner = v.person ?? entry.person ?? person?.id;
       if (!live.has(dataOwner)) return fail("Choose a contact.");
       if (modal === "Reminder") v.promise = v.promise ? "yes" : "";
       if (
@@ -1177,6 +1178,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 {fieldNotice("role", undefined, true)}
                 {fieldNotice("company", undefined, true)}
                 <div className="chips">
+                  {r.personalRole && (
+                    <button onClick={() => popup("Relationship profile", 1)}>
+                      {r.personalRole}
+                    </button>
+                  )}
                   {circles(r).map((c) => (
                     <button key={c} onClick={() => view("● " + c)}>
                       <i style={{ background: circleColor(c) }} />
@@ -1472,7 +1478,12 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     Demo only · Changes disappear on reload.
                   </p>
                 )}
-                <ProfileForm initial={promptTab} people={people} r={r} />
+                <ProfileForm
+                  circleData={circleData}
+                  initial={promptTab}
+                  people={people}
+                  r={r}
+                />
               </>
             ) : (
               <fieldset disabled={busy}>
@@ -1570,40 +1581,53 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     {["company", "city"].map((key) => (
                       <label key={key}>
                         {key}
-                        <select name={key} defaultValue={criteria[key] || ""}>
-                          <option value="">All</option>
-                          {[
-                            ...new Set(
-                              people.map((p) => p[key]).filter(Boolean),
-                            ),
-                          ]
-                            .sort()
-                            .map((v) => (
-                              <option key={v}>{v}</option>
-                            ))}
-                        </select>
+                        <Picker
+                          label={key}
+                          name={key}
+                          defaultValue={criteria[key] || ""}
+                          search
+                          options={[
+                            { label: "All", value: "" },
+                            ...Array.from(
+                              new Set(
+                                people.map((p) => p[key]).filter(Boolean),
+                              ),
+                            ).sort(),
+                          ]}
+                        />
                       </label>
                     ))}
                     <label>
                       Sort by
-                      <select name="sort" defaultValue={sort}>
-                        <option value="name">Name</option>
-                        <option value="company">Company</option>
-                        <option value="circles">Circle</option>
-                        <option value="last">
-                          {filter === filters[2] ? "Due date" : "Last contact"}
-                        </option>
-                      </select>
+                      <Picker
+                        label="Sort by"
+                        name="sort"
+                        defaultValue={sort}
+                        options={[
+                          { value: "name", label: "Name" },
+                          { value: "company", label: "Company" },
+                          { value: "circles", label: "Circle" },
+                          {
+                            value: "last",
+                            label:
+                              filter === filters[2]
+                                ? "Due date"
+                                : "Last contact",
+                          },
+                        ]}
+                      />
                     </label>
                     <label>
                       Direction
-                      <select
+                      <Picker
+                        label="Direction"
                         name="direction"
                         defaultValue={desc ? "descending" : "ascending"}
-                      >
-                        <option value="ascending">Ascending</option>
-                        <option value="descending">Descending</option>
-                      </select>
+                        options={[
+                          { value: "ascending", label: "Ascending" },
+                          { value: "descending", label: "Descending" },
+                        ]}
+                      />
                     </label>
                     <button className="primary">Apply filters</button>
                     <button type="button" onClick={() => view(filter)}>
@@ -2097,6 +2121,10 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                         f === "circles" ? (
                           <CirclePicker
                             key={f}
+                            people={people}
+                            role={
+                              modal === "Edit contact" ? r.personalRole : ""
+                            }
                             {...circleData}
                             initial={
                               modal === "Edit contact"
@@ -2166,18 +2194,14 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     {page === "Calendar" || page === "Network" ? (
                       <label>
                         Contact
-                        <select
-                          required
+                        <Picker
+                          label="Contact"
                           name="person"
                           defaultValue={entry.person || ""}
-                        >
-                          <option value="">Choose a contact</option>
-                          {people.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name}
-                            </option>
-                          ))}
-                        </select>
+                          search
+                          placeholder="Find a contact…"
+                          options={contacts(people)}
+                        />
                       </label>
                     ) : (
                       <p>{r?.name}</p>
@@ -2193,13 +2217,18 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       </label>
                     )}
                     {!["Reminder", "Note"].includes(modal) && (
-                      <select name="kind" defaultValue={entry.kind}>
-                        {["Meeting", "Call", "Coffee", "Message", "Other"].map(
-                          (s) => (
-                            <option key={s}>{s}</option>
-                          ),
-                        )}
-                      </select>
+                      <Picker
+                        label="Interaction type"
+                        name="kind"
+                        defaultValue={entry.kind || "Meeting"}
+                        options={[
+                          "Meeting",
+                          "Call",
+                          "Coffee",
+                          "Message",
+                          "Other",
+                        ]}
+                      />
                     )}
                     {modal === "Note" ? (
                       <>

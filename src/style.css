@@ -28,8 +28,7 @@ svg {
 button,
 a,
 input,
-textarea,
-select {
+textarea {
   font: inherit;
   color: inherit;
   border: 0;
@@ -722,8 +721,7 @@ label {
   text-transform: capitalize;
 }
 form input,
-textarea,
-select {
+textarea {
   display: block;
   width: 100%;
   border: 1px solid var(--input);
@@ -973,8 +971,7 @@ aside {
     padding-bottom: calc(20px + env(safe-area-inset-bottom));
   }
   form input,
-  textarea,
-  select {
+  textarea {
     font-size: 16px;
   }
   form button {

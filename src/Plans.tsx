@@ -1,3 +1,4 @@
+import { Picker } from "./Picker";
 import { useState } from "react";
 import {
   CalendarPlus,
@@ -249,16 +250,13 @@ export function Plans({
                   value={query}
                   onChange={(e) => search(e.target.value)}
                 />
-                <select
-                  aria-label="Filter by circle"
+                <Picker
+                  label="Filter by circle"
                   value={circle}
-                  onChange={(e) => filter(e.target.value)}
-                >
-                  <option value="">All circles</option>
-                  {groups.map((g) => (
-                    <option key={g}>{g}</option>
-                  ))}
-                </select>
+                  onChange={filter}
+                  options={[{ value: "", label: "All circles" }, ...groups]}
+                  search
+                />
               </div>
               {meal && (
                 <div className="circleControls">

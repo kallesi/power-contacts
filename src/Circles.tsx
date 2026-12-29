@@ -1,3 +1,4 @@
+import { Picker } from "./Picker";
 import { useState, useRef, type CSSProperties } from "react";
 import {
   Layers,
@@ -84,14 +85,73 @@ export function retainCircles(
 type Index = ReturnType<typeof circleIndex>;
 const colorStyle = (color: string) => ({ "--circle": color }) as CSSProperties;
 
+const relatives = [
+  "Mother",
+  "Father",
+  "Parent",
+  "Sister",
+  "Brother",
+  "Sibling",
+  "Daughter",
+  "Son",
+  "Child",
+  "Partner",
+  "Spouse",
+  "Wife",
+  "Husband",
+  "Grandmother",
+  "Grandfather",
+  "Grandchild",
+  "Aunt",
+  "Uncle",
+  "Cousin",
+  "Niece",
+  "Nephew",
+  "In-law",
+  "Stepparent",
+  "Stepsibling",
+  "Godparent",
+];
+const branches = [
+  "Immediate family",
+  "Extended family",
+  "Mother’s side",
+  "Father’s side",
+  "In-laws",
+  "Chosen family",
+];
 export function CirclePicker({
+  people,
+  role,
   groups,
   tint,
   initial,
-}: { initial: string[] } & Index) {
+}: { initial: string[]; people: Row[]; role?: string } & Index) {
+  const [personalRole, assign] = useState(role || "");
+  const roles = Array.from(
+    new Set([
+      ...people.map((p) => p.personalRole).filter(Boolean),
+      ...relatives,
+      "Friend",
+      "Neighbor",
+      "Colleague",
+      "Mentor",
+      "Classmate",
+    ]),
+  );
   const [chosen, set] = useState(initial),
     [draft, input] = useState("");
-  const names = Array.from(new Set([...groups, ...chosen]));
+  const family =
+    relatives.includes(personalRole) ||
+    chosen.some((g) => canonical(g) === "family" || branches.includes(g));
+  const names = Array.from(
+    new Map(
+      [...groups, ...chosen, "Family", ...(family ? branches : [])].map((g) => [
+        canonical(g),
+        g,
+      ]),
+    ).values(),
+  ).map((g) => groups.find((n) => canonical(n) === canonical(g)) || g);
   const typed = draft
     .split(",")
     .map((s) => s.trim())
@@ -106,6 +166,19 @@ export function CirclePicker({
   }
   return (
     <div className="circlePicker">
+      <label>
+        Who is this person to me?
+        <Picker
+          label="Who is this person to me?"
+          name="personalRole"
+          search
+          custom
+          value={personalRole}
+          onChange={assign}
+          options={[{ label: "Not specified", value: "" }, ...roles]}
+          placeholder="Choose or type a relationship…"
+        />
+      </label>
       <small>Circles</small>
       <input type="hidden" name="circles" value={values.join(", ")} />
       <div className="circleChoices">

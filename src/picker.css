@@ -1,0 +1,84 @@
+.picker {
+  display: block;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 4px;
+}
+.picker > svg {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted);
+}
+.app .picker input[role="combobox"] {
+  display: block;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  width: 100%;
+  padding: 8px 29px 8px 9px;
+  margin: 0;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  min-height: 36px;
+}
+.picker input[readonly] {
+  cursor: pointer;
+}
+.pickerMenu {
+  position: fixed;
+  z-index: 5000;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+  border: 1px solid var(--input);
+  background: var(--surface);
+  padding: 4px;
+  box-shadow: 0 6px 26px #001a3a29;
+  color: var(--ink);
+  font-size: 14px;
+}
+.pickerMenu > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  min-height: 40px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pickerMenu small {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.pickerMenu [aria-selected="true"] {
+  color: var(--blue);
+  font-weight: 600;
+}
+.pickerMenu > div:hover,
+.pickerMenu .highlight {
+  background: var(--soft);
+}
+.workspace header .picker {
+  margin: 0;
+  width: 165px;
+}
+.weekly .picker {
+  width: 80px;
+}
+@media (max-width: 740px) {
+  .app .picker input[role="combobox"] {
+    font-size: 16px;
+  }
+  .workspace header .picker {
+    width: 42vw;
+  }
+}

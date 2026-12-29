@@ -1,3 +1,4 @@
+import { Picker } from "./Picker";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -47,6 +48,12 @@ export function Relationship({
         </button>
       </h3>
       <section className="bio">
+        {r.personalRole && (
+          <>
+            <small>Relationship to me</small>
+            <div>{r.personalRole}</div>
+          </>
+        )}
         <small>First met</small>
         {r.met || "Unknown"}
         <small>Check-in interval</small>
@@ -163,20 +170,18 @@ export function Dashboard({
     <div className="workspace">
       <header>
         <h1>Network overview</h1>
-        <select
-          aria-label="Reporting period"
-          value={days}
-          onChange={(e) => {
-            range(+e.target.value);
+        <Picker
+          label="Reporting period"
+          value={String(days)}
+          onChange={(v) => {
+            range(+v);
             focusOn("");
           }}
-        >
-          {[28, 84, 168].map((d) => (
-            <option key={d} value={d}>
-              Last {d / 7} weeks
-            </option>
-          ))}
-        </select>
+          options={[28, 84, 168].map((d) => ({
+            value: String(d),
+            label: "Last " + d / 7 + " weeks",
+          }))}
+        />
         <button className="primary" onClick={add}>
           <Plus />
           New contact

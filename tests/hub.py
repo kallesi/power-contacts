@@ -13,10 +13,16 @@ with sync_playwright() as pw:
     p.locator('.directory header').wait_for()
     assert not p.locator('.top').is_visible()
     assert p.locator('.directory header').bounding_box()['y']==59
+    def contact(label, text):
+        field=p.get_by_role('combobox',name=label,exact=True)
+        field.tap()
+        field.fill(text)
+        assert p.get_by_role('option').count()==1
+        p.get_by_role('option').first.tap()
     hit('Amelia Chen')
     assert p.locator('.cover').bounding_box()['y']>=59
     hit('Paths')
-    p.select_option('.cardPaths [aria-label=To]',value='5')
+    contact('To','daniel')
     assert p.locator('.cardPaths .chain .personLink').count()==4
     assert 'Amelia Chen' in p.locator('.cardPaths .chain .personLink').first.inner_text()
     for width in [320,390]:
@@ -37,18 +43,21 @@ with sync_playwright() as pw:
     assert 'Clara' in p.locator('textarea').input_value()
     hit('Save')
     section('Paths')
-    p.locator(".orbit button").first.click()
-    assert p.locator("select[aria-label=To]").input_value()=="0"
-    p.select_option("[aria-label=From]",value="0")
-    p.select_option('[aria-label=To]',value='4')
+    assert not p.locator('.orbit, select').count()
+    contact('From','amelia')
+    contact('To','clara')
     assert p.locator('.chain .personLink').count()==2
-    p.select_option('[aria-label=To]',value='5')
+    contact('To','daniel')
     assert p.locator('.chain .personLink').count()==4
     hit('Record link')
     p.get_by_text('Connected',exact=True).wait_for()
     assert p.locator('.chain .personLink').count()==2
+    p.on('dialog',lambda d:d.accept())
+    hit('Remove link')
+    assert p.locator('.chain .personLink').count()==4
     section('Outreach')
-    p.select_option('[aria-label="Weekly goal"]',value='10')
+    p.get_by_role('combobox',name="Weekly goal").click()
+    p.get_by_role('option',name='10',exact=True).click()
     p.locator('.queue').get_by_text('Log conversation').first.click()
     hit('Caught up')
     hit('Save')

@@ -13,13 +13,6 @@
 .workspace header {
   padding: 0 0 17px;
 }
-.workspace header select {
-  width: auto;
-  margin: 0;
-  padding: 6px 10px;
-  background: var(--surface);
-  font-size: 13px;
-}
 .workspace .outline {
   background: var(--surface);
 }
@@ -448,10 +441,6 @@
   }
   .workspace h1 {
     font-size: 17px;
-  }
-  .workspace header select {
-    font-size: 13px;
-    padding: 7px 4px;
   }
   .workspace:not(.planner):not(.circlesPage) header .primary {
     display: none;

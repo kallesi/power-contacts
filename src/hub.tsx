@@ -1,3 +1,4 @@
+import { Picker, contacts } from "./Picker";
 import { Plans } from "./Plans";
 import type { Commit } from "./Circles";
 import { useState } from "react";
@@ -6,18 +7,15 @@ import {
   CalendarCheck,
   Check,
   ChartNoAxesCombined,
-  ChevronRight,
   Clock3,
   Copy,
   Handshake,
   Link2,
   MessagesSquare,
-  Network,
   Plus,
   Route,
   Target,
   Trash2,
-  Users,
 } from "lucide-react";
 import { Dashboard } from "./network";
 import { connections, matches, path, plan } from "./connections";
@@ -160,21 +158,15 @@ function Outreach({
         </div>
         <label>
           Weekly goal
-          <select
-            aria-label="Weekly goal"
+          <Picker
+            label="Weekly goal"
             disabled={busy}
-            value={goal}
-            onChange={(e) =>
-              save("outreachGoal", {
-                kind: "preferences",
-                target: e.target.value,
-              })
+            value={String(goal)}
+            options={["1", "3", "5", "7", "10", "15", "20", "25", "50"]}
+            onChange={(target) =>
+              save("outreachGoal", { kind: "preferences", target })
             }
-          >
-            {[1, 3, 5, 7, 10, 15, 20, 25, 50].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
+          />
         </label>
       </section>
       <div className="toolRow">
@@ -325,21 +317,20 @@ function Connections({
   ) => (
     <label>
       {caption}
-      <select
-        aria-label={caption}
+      <Picker
+        label={caption}
+        search
         value={value}
-        onChange={(e) => set(e.target.value)}
-      >
-        {optional && <option value="">All contacts</option>}
-        {people
-          .filter((p) => p.id !== anchor?.id)
-          .map((p) => (
-            <option value={p.id} key={p.id}>
-              {p.name}
-              {p.company ? " · " + p.company : ""}
-            </option>
-          ))}
-      </select>
+        onChange={set}
+        placeholder="Find a contact…"
+        options={[
+          ...(optional ? [{ label: "All contacts", value: "" }] : []),
+          ...contacts(
+            people.filter((p) => p.id !== anchor?.id),
+            caption === "To" ? graph.get(a.id) : undefined,
+          ),
+        ]}
+      />
     </label>
   );
   const pair = (
@@ -355,8 +346,10 @@ function Connections({
       [e.a, e.b].includes(a.id) &&
       [e.a, e.b].includes(b.id),
   );
-  const known = links.filter(
-    (e) => e.kind === "link" && (e.a === a.id || e.b === a.id),
+  const known = links.find(
+    (e) =>
+      e.kind === "link" &&
+      ((e.a === a.id && e.b === b.id) || (e.a === b.id && e.b === a.id)),
   );
   const propose = async (x: string, y: string, text: string) => {
     if (
@@ -391,113 +384,97 @@ function Connections({
             <h1>Connection paths</h1>
           </header>
         )}
-        <div className="tile pairing">
-          {pair}
-          {selectorLabel()}
-        </div>
-        <div className="pathLayout">
-          <section className="tile graph">
-            <h3>
-              <Network />
-              Shortest recorded path
-            </h3>
-            {a.id === b.id ? (
-              <p>Select two different people.</p>
-            ) : !route.length ? (
-              <p>
-                No recorded path. Add a connection you know about or record who
-                introduced you.
-              </p>
-            ) : (
-              <div key={route.join(":")} className="chain">
-                {route.map((id, i) => (
-                  <div key={id}>
-                    {i > 0 && (
-                      <div className="wire">
-                        <span>{graph.get(id)?.get(route[i - 1])}</span>
-                      </div>
-                    )}
-                    <Person p={ids.get(id)!} visit={visit} />
-                  </div>
-                ))}
-              </div>
-            )}
+        <section className="tile graph">
+          <div className="pairing">
+            {pair}
+            {selectorLabel()}
+          </div>
+
+          {a.id === b.id ? (
+            <p>Select two different people.</p>
+          ) : !route.length ? (
             <p>
-              Uses recorded relationships, introducers and completed
-              introductions. Always check that a connection is current before
-              asking for an introduction.
+              No recorded path. Add a connection you know about or record who
+              introduced you.
             </p>
-          </section>
-          <section className="tile">
-            <h3>
-              <Users />
-              {a.name}’s connections
-            </h3>
-            {!!graph.get(a.id)?.size && (
-              <ConnectionMap
-                center={a}
-                neighbors={Array.from(graph.get(a.id)!.keys(), (id) =>
-                  ids.get(id)!,
-                )}
-                explore={(id) => {
-                  if (anchor) {
-                    right(id);
-                    return;
-                  }
-                  right(a.id);
-                  left(id);
-                }}
-              />
-            )}
-            {Array.from(graph.get(a.id)!).map(([id, name]) => (
-              <div className="neighbor" key={id}>
-                <Person p={ids.get(id)!} visit={visit} />
-                <button className="link" onClick={() => right(id)}>
-                  {name}
-                  <ChevronRight />
-                </button>
-              </div>
-            ))}
-            {!graph.get(a.id)?.size && <p>No connections recorded yet.</p>}
-            {known.map((e) => (
-              <button
-                className="link"
-                key={e.id}
-                disabled={busy}
-                onClick={() => {
-                  if (confirm("Remove this recorded connection?"))
-                    save(e.id, { deleted: "yes" });
-                }}
-              >
-                <Trash2 />
-                Remove link to {ids.get(e.a === a.id ? e.b : e.a)?.name}
-              </button>
-            ))}
-          </section>
-        </div>
+          ) : (
+            <div key={route.join(":")} className="chain">
+              {route.map((id, i) => (
+                <div key={id}>
+                  {i > 0 && (
+                    <div className="wire">
+                      <span>{graph.get(id)?.get(route[i - 1])}</span>
+                    </div>
+                  )}
+                  <Person p={ids.get(id)!} visit={visit} />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </>
     );
   function selectorLabel() {
+    if (direct)
+      return (
+        <div className="directLink">
+          <span>
+            <Check />
+            Connected
+          </span>
+          {known && (
+            <button
+              type="button"
+              className="link"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    "Remove the recorded link between " +
+                      a.name +
+                      " and " +
+                      b.name +
+                      "?",
+                  )
+                )
+                  save(known.id, { deleted: "yes" });
+              }}
+            >
+              <Trash2 />
+              Remove link
+            </button>
+          )}
+        </div>
+      );
     return (
       <>
         <label>
           Known relationship
-          <select value={relation} onChange={(e) => label(e.target.value)}>
-            {[
+          <Picker
+            label="Known relationship"
+            search
+            custom
+            value={relation}
+            onChange={label}
+            placeholder="Choose or type a label"
+            options={[
               "Colleagues",
               "Friends",
               "Classmates",
               "Family",
+              "Siblings",
+              "Cousins",
+              "Parent and child",
+              "Partners",
               "Collaborators",
               "Know each other",
-            ].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+              ...links.map((e) => e.label).filter(Boolean),
+            ].filter((s, i, all) => all.indexOf(s) === i)}
+          />
         </label>
         <button
           className="primary"
-          disabled={busy || !!direct || a.id === b.id}
+          disabled={busy || a.id === b.id}
           onClick={() =>
             save(crypto.randomUUID(), {
               kind: "link",
@@ -508,7 +485,7 @@ function Connections({
           }
         >
           <Link2 />
-          {direct ? "Connected" : "Record link"}
+          Record link
         </button>
       </>
     );
@@ -723,68 +700,6 @@ function Connections({
       {!tracked.length && (
         <p>No {archived ? "past" : "active"} introductions.</p>
       )}
-    </>
-  );
-}
-function ConnectionMap({
-  center,
-  neighbors,
-  explore,
-}: {
-  center: Row;
-  neighbors: Row[];
-  explore: (id: string) => void;
-}) {
-  const nodes = neighbors.slice(0, 6).map((p, i) => {
-    const angle =
-      (Math.PI * 2 * i) / Math.min(6, neighbors.length) - Math.PI / 2;
-    return { p, x: 50 + 35 * Math.cos(angle), y: 48 + 34 * Math.sin(angle) };
-  });
-  return (
-    <>
-      <div className="orbit" key={center.id}>
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <circle
-            cx="50"
-            cy="48"
-            r="34"
-            fill="none"
-            stroke="currentColor"
-            strokeDasharray="1 2"
-            strokeWidth=".35"
-          />
-          {nodes.map(({ p, x, y }) => (
-            <line
-              key={p.id}
-              x1="50"
-              y1="48"
-              x2={x}
-              y2={y}
-              pathLength={1}
-              stroke="currentColor"
-              strokeWidth=".65"
-            />
-          ))}
-        </svg>
-        <div className="core">{initials(center)}</div>
-        {nodes.map(({ p, x, y }) => (
-          <button
-            key={p.id}
-            style={{ left: x + "%", top: y + "%" }}
-            title={"Explore " + p.name}
-            onClick={() => explore(p.id)}
-          >
-            <b>{initials(p)}</b>
-            <small>{p.name.split(" ")[0]}</small>
-          </button>
-        ))}
-      </div>
-      <p>
-        Tap a person to center their network.
-        {neighbors.length > 6
-          ? " Showing six connections. See the full list below."
-          : ""}
-      </p>
     </>
   );
 }

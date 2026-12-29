@@ -1,3 +1,5 @@
+import { CirclePicker, circleIndex, circles } from "./Circles";
+import { Picker, contacts } from "./Picker";
 import { useState } from "react";
 import {
   UserRound,
@@ -324,7 +326,10 @@ const icons: Record<string, (typeof UserRound)[]> = {
   ],
 };
 const field = (key: string) => key + "Choices";
-export const searchable = groups.flatMap((g) => [g.key, field(g.key)]);
+export const searchable = [
+  "personalRole",
+  ...groups.flatMap((g) => [g.key, field(g.key)]),
+];
 const choices = (r: Row, key: string) =>
   r[field(key)]?.split("|").filter(Boolean) || [];
 export function nextPrompt(r: Row) {
@@ -422,6 +427,7 @@ function Prompt({ r, g }: { r: Row; g: (typeof groups)[number] }) {
   );
 }
 export function ProfileForm({
+  circleData,
   r,
   people,
   initial,
@@ -429,6 +435,7 @@ export function ProfileForm({
   r: Row;
   people: Row[];
   initial: number;
+  circleData: ReturnType<typeof circleIndex>;
 }) {
   const [tab, go] = useState(initial);
   const presets = ["7", "14", "30", "60", "90"];
@@ -464,30 +471,38 @@ export function ProfileForm({
         {sections.map(([name], i) => (
           <div key={name} hidden={i !== tab}>
             {i === 1 && (
-              <div className="when">
-                <label>
-                  First met
-                  <input
-                    type="date"
-                    name="met"
-                    defaultValue={r.met}
-                    max={date()}
-                  />
-                </label>
-                <label>
-                  Introduced by
-                  <select name="introducer" defaultValue={r.introducer || ""}>
-                    <option value="">Not recorded</option>
-                    {people
-                      .filter((p) => p.id !== r.id)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              </div>
+              <>
+                <CirclePicker
+                  {...circleData}
+                  people={people}
+                  role={r.personalRole}
+                  initial={circles(r)}
+                />
+                <div className="when">
+                  <label>
+                    First met
+                    <input
+                      type="date"
+                      name="met"
+                      defaultValue={r.met}
+                      max={date()}
+                    />
+                  </label>
+                  <label>
+                    Introduced by
+                    <Picker
+                      name="introducer"
+                      label="Introduced by"
+                      search
+                      defaultValue={r.introducer || ""}
+                      options={[
+                        { label: "Not recorded", value: "" },
+                        ...contacts(people.filter((p) => p.id !== r.id)),
+                      ]}
+                    />
+                  </label>
+                </div>
+              </>
             )}
             {i === 2 && (
               <section className="question cadencePicker">

@@ -45,10 +45,6 @@
   white-space: nowrap;
   min-width: 0;
 }
-.hub header select {
-  max-width: 250px;
-  min-width: 0;
-}
 .hub .weekly {
   position: relative;
   isolation: isolate;
@@ -90,10 +86,6 @@
   color: #e3f6ff;
   flex: none;
 }
-.weekly select {
-  background: var(--surface);
-  font-size: 14px;
-}
 .meter {
   display: grid;
   place-items: center;
@@ -113,8 +105,7 @@
 }
 .toolRow,
 .tools,
-.pair,
-.neighbor {
+.pair {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -230,12 +221,10 @@
   align-items: end;
 }
 .pairing input,
-.pairing select,
 .pairing button {
   height: 39px;
 }
-.pairing input,
-.pairing select {
+.pairing input {
   width: 100%;
   min-width: 0;
   background: var(--surface);
@@ -250,13 +239,6 @@
   min-width: 0;
   color: var(--secondary);
   text-transform: none;
-}
-.pathLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: var(--gap);
-  align-items: start;
-  margin-top: var(--gap);
 }
 .graph {
   background:
@@ -295,14 +277,6 @@
   background: var(--soft);
   padding: 4px 10px;
   border-radius: 20px;
-}
-.neighbor {
-  border-bottom: 1px solid var(--line);
-  padding: 8px 0;
-}
-.neighbor .link {
-  max-width: 42%;
-  text-align: right;
 }
 .hub .tracked .picks button {
   font-size: 12px;
@@ -424,9 +398,6 @@
     font-size: 0;
     gap: 0;
   }
-  .hub header select {
-    max-width: 40vw;
-  }
   .hub .weekly {
     padding: 14px;
     gap: 12px;
@@ -452,17 +423,10 @@
     border-top: 1px solid #ffffff36;
     padding-top: 9px;
   }
-  .weekly select {
-    width: 76px;
-    margin: 0;
-    height: 34px;
-    padding: 5px;
-  }
   .toolRow {
     flex-wrap: wrap;
     margin-top: 16px;
   }
-  .pathLayout,
   .queue {
     grid-template-columns: 1fr;
   }
@@ -470,8 +434,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
-  .pairing :is(select, input),
-  .weekly select {
+  .pairing input {
     font-size: 16px;
   }
   .hub .tools button,
@@ -569,96 +532,8 @@
       transform: translateY(-2px);
       box-shadow: 0 4px 14px #1675c322;
     }
-    .app .jump:hover,
-    .neighbor:hover {
+    .app .jump:hover {
       background: var(--shade);
-    }
-  }
-}
-.orbit {
-  position: relative;
-  width: min(100%, 290px);
-  aspect-ratio: 1;
-  margin: auto;
-  isolation: isolate;
-}
-.orbit svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  color: color-mix(in srgb, var(--blue) 40%, transparent);
-}
-.orbit button,
-.core {
-  position: absolute;
-  translate: -50% -50%;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  padding: 0;
-}
-.orbit b,
-.core {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  font-weight: 600;
-  box-shadow:
-    0 0 0 3px var(--surface),
-    0 0 0 4px var(--line);
-  font-size: 12px;
-}
-.orbit b {
-  width: 37px;
-  height: 37px;
-  background: var(--soft);
-  color: var(--link);
-}
-.orbit button:nth-child(even) b {
-  background: color-mix(in srgb, var(--teal) 12%, var(--surface));
-  color: var(--teal);
-}
-.orbit button:hover b {
-  box-shadow:
-    0 0 0 3px var(--surface),
-    0 0 0 5px var(--blue);
-}
-.orbit .core {
-  left: 50%;
-  top: 48%;
-  color: white;
-  background: linear-gradient(145deg, #368adb, #2642a2);
-  font-size: 15px;
-}
-.orbit small {
-  position: absolute;
-  top: 100%;
-  font-size: 11px;
-  max-width: 76px;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  background: var(--surface);
-  white-space: nowrap;
-  color: var(--secondary);
-}
-.orbit + p {
-  text-align: center;
-  margin-bottom: 12px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .orbit line {
-    stroke-dasharray: 1;
-    animation: drawLine 0.42s ease-out;
-  }
-  .orbit button {
-    animation: enterView 0.28s 0.09s backwards;
-  }
-  @keyframes drawLine {
-    from {
-      stroke-dashoffset: 1;
     }
   }
 }
@@ -666,9 +541,7 @@
   --gap: 12px;
   overflow-wrap: anywhere;
 }
-.cardPaths .pathLayout {
-  grid-template-columns: minmax(0, 1fr);
-}
+
 .cardPaths .pairing {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 9px;
@@ -676,8 +549,38 @@
 .cardPaths .pairing label:first-child {
   grid-column: 1/-1;
 }
-.cardPaths .pairing select {
-  font-size: 16px;
+.graph .pairing {
+  background: var(--surface);
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.directLink {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.directLink span {
+  display: flex;
+  align-items: center;
+  color: var(--blue);
+  gap: 4px;
+}
+.graph .pairing label {
+  color: var(--secondary);
+  text-transform: none;
+}
+.workspace > .graph {
+  max-width: 980px;
+  margin: auto;
+}
+.cardPaths .graph .pairing {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.cardPaths .graph .directLink {
+  grid-column: 1/-1;
 }
 .cardPaths .tile {
   margin: 0;
@@ -690,11 +593,7 @@
   padding: 0 10px;
   border: 0;
 }
-.cardPaths .neighbor {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
+
 .cardPaths .personLink {
   min-width: 0;
 }

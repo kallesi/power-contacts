@@ -100,10 +100,6 @@ input::placeholder,
 textarea::placeholder {
   color: var(--muted);
 }
-select option {
-  background: var(--surface);
-  color: var(--ink);
-}
 .workspace {
   --teal: light-dark(#087f84, #3bc3bb);
 }
@@ -263,8 +259,7 @@ select option {
 .when label {
   min-width: 0;
 }
-.when input,
-.when select {
+.when input {
   height: 39px;
 }
 .saveRow {
@@ -349,8 +344,7 @@ select option {
   .question textarea {
     font-size: 16px;
   }
-  .when input,
-  .when select {
+  .when input {
     padding: 6px 4px;
     min-width: 0;
   }
