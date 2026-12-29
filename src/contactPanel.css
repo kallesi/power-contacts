@@ -1,0 +1,149 @@
+.profile {
+  --inset: 16px;
+  container: record / inline-size;
+}
+.profile .identity {
+  padding: 16px var(--inset) 10px;
+  gap: 14px 12px;
+}
+.profile .actions:empty {
+  display: none;
+}
+.profile .summary .chips {
+  margin-top: 7px;
+}
+.profile .summary p {
+  margin: 3px 0;
+}
+.profile .tabs {
+  padding-inline: var(--inset);
+  justify-content: space-between;
+  gap: 12px;
+}
+.profile .tabs button {
+  flex: none;
+  padding: 11px 0;
+}
+.profile .cards h3,
+.profile .cards section {
+  padding-inline: var(--inset);
+}
+.profile .cards h3 {
+  min-height: 39px;
+  gap: 10px;
+}
+.profile .info {
+  gap: 10px;
+  padding-block: 6px;
+}
+.profile .info > svg {
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.profile .cards section > p {
+  padding-inline: 0;
+}
+@container record (max-width: 359px) {
+  .profile .tabs {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .profile .tabs button {
+    font-size: 11px;
+  }
+  .profile .cover .logSuffix {
+    display: none;
+  }
+  .profile .actions:has(:nth-child(4)):not(:has(:nth-child(5))) > * {
+    flex-direction: column;
+    font-size: 11px;
+    gap: 4px;
+    padding-block: 8px;
+  }
+}
+@media (min-width: 741px) {
+  @container record (max-width: 339px) {
+    .profile .cover .editRecord span {
+      display: none;
+    }
+  }
+  .app.minimized {
+    grid-template-columns: minmax(0, 1fr) 58px;
+  }
+  .cardRail {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 16px 0;
+    margin: 12px 12px 12px 0;
+    border-radius: 7px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    min-height: 0;
+  }
+  .cardRail:hover {
+    color: var(--blue);
+    background: var(--soft);
+  }
+  .cardRail span {
+    writing-mode: vertical-rl;
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .profile .cover {
+    padding: 10px var(--inset);
+    min-height: 52px;
+    gap: 6px;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  .profile .cover button {
+    padding-inline: 7px;
+    font-size: 12px;
+    white-space: nowrap;
+    gap: 4px;
+  }
+  .profile .cover strong {
+    white-space: nowrap;
+  }
+  .profile .cover .minimizeCard {
+    border-color: transparent;
+    background: transparent;
+    margin-right: -6px;
+  }
+  .profile .cover .minimizeCard:hover {
+    background: var(--hover);
+    color: var(--blue);
+  }
+}
+@media (min-width: 741px) and (prefers-reduced-motion: no-preference) {
+  @keyframes openPanel {
+    to {
+      clip-path: inset(0);
+    }
+    from {
+      clip-path: inset(0 0 0 100%);
+      transform: translateX(12px);
+      opacity: 0;
+    }
+  }
+  .app:not(.wide) > main {
+    animation: openPanel 230ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+}
+@container (max-width: 680px) {
+  .directory .circleLayout,
+  .directory .planLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .directory .circlesPage .circleLayout {
+    grid-template-rows: minmax(180px, 40%) minmax(240px, 1fr);
+  }
+  .directory .workspace header {
+    flex-wrap: wrap;
+  }
+}

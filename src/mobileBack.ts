@@ -3,6 +3,8 @@ import { useEffect, useRef, type TouchEvent } from "react";
 const mobile =
   "(max-width:740px), (pointer:coarse) and (max-height:500px) and (max-width:960px)";
 
+export const isMobile = () => matchMedia(mobile).matches;
+
 function reserved(target: EventTarget) {
   if (!(target instanceof Element)) return true;
   if (
@@ -57,7 +59,7 @@ export function useMobileBack(
       start.current =
         active &&
         allowSwipe &&
-        matchMedia(mobile).matches &&
+        isMobile() &&
         e.touches.length === 1 &&
         !reserved(e.target)
           ? { x: t.clientX, y: t.clientY }

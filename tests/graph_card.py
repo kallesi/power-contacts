@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     amelia.hover()
     tip=p.get_by_role('tooltip')
     assert 'Amelia Chen' in tip.inner_text() and 'Linear' in tip.inner_text()
-    assert not p.locator('main').is_visible()
+    assert p.locator('main .nameButton').inner_text()=='Unassigned Test'
     amelia.click()
     tip.wait_for(state='hidden')
     assert p.locator('main .nameButton').inner_text()=='Amelia Chen'
@@ -43,16 +43,25 @@ with sync_playwright() as pw:
     node("Elena García").click()
     assert p.locator('.nameButton').inner_text()=='Elena García'
     assert not p.get_by_text('Graph card note').count()
-    p.get_by_title('Close contact card').click()
+    p.get_by_title('Hide details').click()
     assert not p.locator('main').is_visible()
+    assert 'Elena García' in p.locator('.cardRail').inner_text()
+    p.get_by_title('Show details').click()
+    assert p.locator('.nameButton').inner_text()=='Elena García'
+    p.get_by_title('Hide details').click()
     amelia.focus()
     p.keyboard.press("Shift+Tab")
     p.keyboard.press("Tab")
     tip.wait_for()
     amelia.press('Enter')
     p.get_by_text('Graph card note').wait_for()
+    p.locator('main .tabs').get_by_text('Notes').click()
+    for page in ['Calendar','Warmth','All contacts','Network']:
+        p.locator('nav').get_by_text(page).click()
+        assert p.locator('main .nameButton').inner_text()=='Amelia Chen'
+        assert p.locator('main .tabs .active').inner_text()=='Notes'
     p.locator('.hubNav').get_by_text('Circles').click()
-    assert not p.locator('main').is_visible()
+    assert p.locator('main').is_visible()
     p.locator('.circleChart button',has_text='Work').click()
     for w in [1360,768,390,320]:
         p.set_viewport_size(dict(width=w,height=810))

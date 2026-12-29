@@ -306,10 +306,6 @@ textarea::placeholder {
   .app {
     background: light-dark(#e7eef6, #0b1520);
   }
-  .report .directory {
-    margin: 0;
-    border-radius: 0;
-  }
   .thead {
     background: var(--well);
   }

@@ -1,4 +1,4 @@
-import { useMobileBack } from "./mobileBack";
+import { useMobileBack, isMobile } from "./mobileBack";
 import { Warmth, heat, levels } from "./Warmth";
 import { DeleteContact } from "./DeleteContact";
 import { Picker, contacts } from "./Picker";
@@ -39,7 +39,8 @@ import {
   ArrowDown,
   ArrowUp,
   SlidersHorizontal,
-  PanelRight,
+  PanelRightClose,
+  PanelRightOpen,
   CalendarDays,
   NotebookPen,
   Grip,
@@ -107,6 +108,7 @@ import { interaction, shift } from "./metrics";
 
 import "./theme.css";
 import "./hub.css";
+import "./contactPanel.css";
 const filters = ["All contacts", "Unassigned", "Warmth"];
 const icons = [Users, Layers, Thermometer];
 const colors = [
@@ -258,9 +260,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   }
   const title = filter.replace(/^● /, "");
   const narrowed = Object.values(criteria).some(Boolean);
-  const graphPage = page === "Network" && networkTab === "Graph";
-  const person = list.find((r) => r.id === id) || list[0];
-  const graphCard = graphPage && detail && person?.id === id;
+  const person = people.find((r) => r.id === id) || people[0];
+  // Pin the initial or replacement record even as sorting and filters change.
+  const currentId = person?.id;
+  useEffect(() => {
+    if (currentId && currentId !== id) select(currentId);
+  }, [currentId, id]);
+  const minimized = collapsed && !!person;
   const historyRows = events.filter((e) => e.person === person?.id);
   const locked = modal === "Unlock";
   const inCenter = modal === centerTitle;
@@ -302,13 +308,12 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     reverse(s === filters[2]);
     selectHeat(-1);
     search("");
-    select("");
     show(false);
     more(80);
     popup("");
   }
   function openPerson(s: string) {
-    if (!graphCard || modal) view(filters[0]);
+    if (modal) popup("");
     visit(s);
   }
   function route(name: string) {
@@ -318,12 +323,12 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   }
   function editEvent(e: Row) {
     popup(e.kind);
-    setEntry(e);
+    setEntry({ ...e, choosePerson: "yes" });
   }
   function visit(s: string) {
     collapse(false);
     select(s);
-    show(true);
+    show(isMobile());
   }
   function back() {
     if (busy || locked) return;
@@ -576,7 +581,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       }
       const key = modal === "New contact" ? crypto.randomUUID() : person.id;
       if (await edit(key, { ...v, kind: "person" })) {
-        if (!graphCard) view(filters[0]);
         visit(key);
       }
     } else if (v.text) {
@@ -814,7 +818,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     const Icon = icons[label] || Clock3;
     return (
       <article key={e.id} className="logRow">
-        <button className="log" onClick={() => editEvent(e)}>
+        <button
+          className="log"
+          onClick={() => {
+            popup(e.kind);
+            setEntry(e);
+          }}
+        >
           <span className="logIcon" data-kind={label}>
             <Icon />
           </span>
@@ -833,14 +843,9 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     <div
       className={
         "app " +
-        (detail && r && (!graphPage || graphCard) ? "opened " : "") +
-        (graphCard
-          ? "report graphCard"
-          : page
-            ? "wide report"
-            : collapsed
-              ? "wide"
-              : "")
+        (detail && r ? "opened " : "") +
+        (page ? "report " : "") +
+        (minimized ? "wide minimized" : !r ? "wide" : "")
       }
       {...swipe}
       onKeyDown={(e) => {
@@ -920,8 +925,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
           <NetworkHub
             {...networkProps}
             section={networkTab}
-            graphContact={graphCard ? person?.id : undefined}
-            graphVisit={visit}
+            graphContact={minimized ? undefined : person?.id}
             last={last}
             go={(name) => {
               if (name !== networkTab) show(false);
@@ -994,13 +998,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 <Plus />
                 New<span className="desk"> contact</span>
               </button>
-              <button
-                className="desk outline"
-                title={collapsed ? "Show details" : "Hide details"}
-                onClick={() => collapse(!collapsed)}
-              >
-                <PanelRight />
-              </button>
             </header>
             <div className="mobile tools">
               <div className="search">
@@ -1031,7 +1028,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     onClick={() => {
                       selectHeat(temperature === n ? -1 : n);
                       more(80);
-                      select("");
                     }}
                   >
                     <b>{label}</b>
@@ -1147,7 +1143,26 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
           {settings}
         </div>
       </section>
-      <main inert={!!modal} ref={main}>
+      {minimized && (
+        <button
+          className="desk cardRail"
+          inert={!!modal}
+          title="Show details"
+          aria-label={"Show contact card for " + r.name}
+          aria-controls="contact-card"
+          onClick={() => collapse(false)}
+        >
+          <PanelRightOpen />
+          <Avatar r={r} />
+          <span>{r.name}</span>
+        </button>
+      )}
+      <main
+        id="contact-card"
+        aria-label="Contact record"
+        inert={!!modal}
+        ref={main}
+      >
         {r ? (
           <div key={r.id} className="profile">
             <div className="cover">
@@ -1155,27 +1170,34 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 <ArrowLeft />
               </button>
               <strong>Contact record</strong>
-              {graphCard && (
-                <button
-                  className="desk closeGraphCard"
-                  title="Close contact card"
-                  onClick={() => show(false)}
-                >
-                  <X />
-                </button>
-              )}
               <button
                 className="desk"
                 title="Log interaction"
+                aria-label="Log interaction"
                 onClick={() => popup("Interaction")}
               >
                 <Plus />
-                Log interaction
+                <span>
+                  Log<span className="logSuffix"> interaction</span>
+                </span>
               </button>
 
-              <button onClick={() => popup("Edit contact")}>
+              <button
+                className="editRecord"
+                aria-label="Edit"
+                onClick={() => popup("Edit contact")}
+              >
                 <Pencil />
-                Edit
+                <span>Edit</span>
+              </button>
+              <button
+                className="desk minimizeCard"
+                title="Hide details"
+                aria-label="Minimize contact card"
+                aria-controls="contact-card"
+                onClick={() => collapse(true)}
+              >
+                <PanelRightClose />
               </button>
             </div>
             <div className="identity">
@@ -1189,7 +1211,9 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 />
                 {fieldNotice("name", undefined, true)}
                 <Warmth last={last.get(r.id)} />
-                <p>{[r.role, r.company].filter(Boolean).join(" at ")}</p>
+                {(r.role || r.company) && (
+                  <p>{[r.role, r.company].filter(Boolean).join(" at ")}</p>
+                )}
                 {fieldNotice("role", undefined, true)}
                 {fieldNotice("company", undefined, true)}
                 <div className="chips">
@@ -2212,8 +2236,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   </>
                 ) : (
                   <>
-                    {page === "Calendar" ||
-                    (page === "Network" && !graphCard) ? (
+                    {entry.choosePerson ? (
                       <label>
                         Contact
                         <Picker

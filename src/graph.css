@@ -373,19 +373,14 @@
     max-height: 48dvh;
   }
 }
-.graphCard .graphPage {
-  grid-template-columns: minmax(0, 1fr);
-}
-.graphCard .cover .closeGraphCard {
-  order: 1;
-  padding: 5px;
-}
-.graphCard .cover {
-  padding-inline: 10px;
-}
-.graphCard .cover button {
-  padding-inline: 6px;
-  white-space: nowrap;
+@container (max-width: 990px) {
+  .graphPage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .graphSide {
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    align-items: start;
+  }
 }
 .graphNode[aria-pressed="true"] circle:first-of-type {
   stroke: var(--blue);
@@ -462,23 +457,23 @@
   gap: 2px;
 }
 @container (max-width:720px) {
-  .graphCard .hubNav {
+  .report .hubNav {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0;
     padding: 0 6px;
   }
-  .graphCard .hubNav button {
+  .report .hubNav button {
     padding: 7px 3px;
     font-size: 12px;
   }
-  .graphCard .hubNav button svg {
+  .report .hubNav button svg {
     display: none;
   }
-  .graphCard .workspace {
+  .report .workspace {
     padding: 10px;
   }
-  .graphCard .graphMain {
+  .report .graphMain {
     padding: 10px;
   }
 }

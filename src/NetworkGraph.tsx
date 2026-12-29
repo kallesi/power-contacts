@@ -14,7 +14,7 @@ import { contacts, Picker } from "./Picker";
 import type { Row } from "./data";
 import "./graph.css";
 type Props = {
-  graphVisit: (id: string) => void;
+  visit: (id: string) => void;
   graphContact?: string;
   last: Map<string, string>;
   people: Row[];
@@ -146,7 +146,7 @@ function GraphNode({
   );
 }
 export function NetworkGraph({
-  graphVisit,
+  visit,
   graphContact,
   last,
   people,
@@ -524,7 +524,7 @@ export function NetworkGraph({
                   aria-label={"Explore " + p.name}
                   key={p.id}
                   transform={"translate(" + pos.x + "," + pos.y + ")"}
-                  {...keyAction(() => graphVisit(p.id))}
+                  {...keyAction(() => visit(p.id))}
                 >
                   <circle
                     r={r}
@@ -586,93 +586,91 @@ export function NetworkGraph({
               " people. Search to find anyone."}
         </p>
       </div>
-      {!graphContact && (
-        <div className="graphSide">
-          {selected ? (
-            <>
-              <button className="link" onClick={() => person("")}>
-                ← Back to circles
-              </button>
-              {renderPerson(selected)}
-            </>
-          ) : (
-            <>
-              {filters.length > 0 && (
-                <section className="tile">
-                  <h3>
-                    {pair ? "Shared members" : "Members"} ·{" "}
-                    {pair ? shared.length : relevant.length}
-                  </h3>
-                  {filters.map((n) => (
-                    <button
-                      key={n}
-                      className="link"
-                      onClick={() => openCircle(n)}
-                    >
-                      Open {n} →
-                    </button>
-                  ))}
-                  <div className="mapRoster">
-                    {(pair ? shared : relevant).map((p) => (
-                      <button key={p.id} onClick={() => person(p.id)}>
-                        {p.name}
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
-              <section className="tile overlaps">
+      <div className="graphSide">
+        {selected ? (
+          <>
+            <button className="link" onClick={() => person("")}>
+              ← Back to circles
+            </button>
+            {renderPerson(selected)}
+          </>
+        ) : (
+          <>
+            {filters.length > 0 && (
+              <section className="tile">
                 <h3>
-                  <Layers />
-                  Circle overlaps
+                  {pair ? "Shared members" : "Members"} ·{" "}
+                  {pair ? shared.length : relevant.length}
                 </h3>
-                {!overlaps.length && (
-                  <p>
-                    No shared members yet. Assign a contact to more than one
-                    circle to see overlaps.
-                  </p>
-                )}
-                {overlaps.map(({ a, b, members }) => (
+                {filters.map((n) => (
                   <button
-                    key={JSON.stringify([a, b])}
-                    onClick={() => choose([a, b])}
-                    aria-pressed={filters.includes(a) && filters.includes(b)}
+                    key={n}
+                    className="link"
+                    onClick={() => openCircle(n)}
                   >
-                    <span>
-                      <i style={{ background: circleColor(a) }} />
-                      {a}
-                    </span>
-                    <span>
-                      <i style={{ background: circleColor(b) }} />
-                      {b}
-                    </span>
-                    <b>{members.length}</b>
+                    Open {n} →
                   </button>
                 ))}
+                <div className="mapRoster">
+                  {(pair ? shared : relevant).map((p) => (
+                    <button key={p.id} onClick={() => person(p.id)}>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
               </section>
-              {filters.length === 0 && (
-                <section className="tile">
-                  <h3>Most connections</h3>
-                  {[...people]
-                    .sort(byDegree)
-                    .slice(0, 6)
-                    .filter((p) => graph.get(p.id)!.size)
-                    .map((p) => (
-                      <button
-                        className="connectorRow"
-                        key={p.id}
-                        onClick={() => person(p.id)}
-                      >
-                        {p.name}
-                        <small>{graph.get(p.id)!.size}</small>
-                      </button>
-                    ))}
-                </section>
+            )}
+            <section className="tile overlaps">
+              <h3>
+                <Layers />
+                Circle overlaps
+              </h3>
+              {!overlaps.length && (
+                <p>
+                  No shared members yet. Assign a contact to more than one
+                  circle to see overlaps.
+                </p>
               )}
-            </>
-          )}
-        </div>
-      )}
+              {overlaps.map(({ a, b, members }) => (
+                <button
+                  key={JSON.stringify([a, b])}
+                  onClick={() => choose([a, b])}
+                  aria-pressed={filters.includes(a) && filters.includes(b)}
+                >
+                  <span>
+                    <i style={{ background: circleColor(a) }} />
+                    {a}
+                  </span>
+                  <span>
+                    <i style={{ background: circleColor(b) }} />
+                    {b}
+                  </span>
+                  <b>{members.length}</b>
+                </button>
+              ))}
+            </section>
+            {filters.length === 0 && (
+              <section className="tile">
+                <h3>Most connections</h3>
+                {[...people]
+                  .sort(byDegree)
+                  .slice(0, 6)
+                  .filter((p) => graph.get(p.id)!.size)
+                  .map((p) => (
+                    <button
+                      className="connectorRow"
+                      key={p.id}
+                      onClick={() => person(p.id)}
+                    >
+                      {p.name}
+                      <small>{graph.get(p.id)!.size}</small>
+                    </button>
+                  ))}
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
