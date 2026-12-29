@@ -6,7 +6,7 @@ An installable, offline-capable personal address book for phones and desktops. B
 
 **Desktop contact panel** — The selected contact stays on the right across Contacts, Network, Calendar and Warmth. Use the panel icon beside Edit to minimize it. Click the narrow strip to restore the same record and tab, or select a different person to open their record.
 
-**Mobile navigation** — Swipe left across a contact card to return to the list or graph. From a Network section, swipe left to return to Overview. Swipe left again to return to Contacts. Start away from the screen edge to avoid Safari gestures. Zoomed graphs keep horizontal drags for panning.
+**Mobile navigation** — Swipe left across a contact card to return to the list or graph. From a Network section, swipe left to return to Overview. Swipe left again to return to Contacts. On iPhone and iPad, the installed Home Screen app handles swipes without adding browser history entries. If iOS reserves the screen edge, swipe from inside the page. Zoomed graphs keep horizontal drags for panning.
 
 **Warmth** sorts people by their latest logged conversation, newest first. Tap a band to filter and tap it again to clear. Hot covers 0–30 days, Warm 31–90 and Cool from day 91 until the one-year anniversary. Cold starts on that anniversary and includes people with no conversation logged. The meter reflects your logs only. Adding a contact, entering a first meeting date or writing a note does not raise it.
 

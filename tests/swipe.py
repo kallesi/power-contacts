@@ -1,11 +1,22 @@
 """Touch navigation in Chromium against the built app on port 4173."""
+import sys
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
     p = browser.new_page(viewport=dict(width=390, height=844), has_touch=True, is_mobile=True)
     p.set_default_timeout(5000)
+    installed = '--ios-pwa' in sys.argv
+    if installed:
+        p.add_init_script("""Object.defineProperty(navigator,'standalone',{value:true});
+            window.claimed = [];
+            for (const type of ['touchstart','touchmove'])
+                document.addEventListener(type, e => {
+                    if(e.defaultPrevented) window.claimed.push(type);
+                }, {passive:true});
+        """)
     p.goto('http://localhost:4173/')
+    original_length = p.evaluate('history.length')
     session = p.context.new_cdp_session(p)
 
     def swipe(x=300, y=380, dx=-185, dy=0):
@@ -29,6 +40,8 @@ with sync_playwright() as pw:
     swipe(dx=-90,dy=-170)
     assert card.is_visible()
     swipe()
+    if installed:
+        assert p.evaluate('window.claimed.includes("touchmove")')
     p.locator('.bar').wait_for()
     p.locator('.bar').get_by_text('Settings').tap()
     p.locator('form.preferences').wait_for()
@@ -51,12 +64,24 @@ with sync_playwright() as pw:
     graph.wait_for()
     node.tap()
     card.wait_for()
-    p.go_back()
+    if installed:
+        assert p.evaluate('history.length') == original_length
+        p.wait_for_timeout(300)
+        p.evaluate('window.claimed = []')
+        swipe(x=386,y=170)
+        assert p.evaluate('window.claimed.includes("touchstart")')
+    else:
+        p.go_back()
     graph.wait_for()
     swipe(y=500)
     graph.wait_for(state='hidden')
     p.locator('.hubNav').wait_for()
-    p.go_back()
+    if installed:
+        swipe(x=4,dx=180)
+        assert p.evaluate('history.length') == original_length
+        assert p.evaluate('history.state?.pcBack') is None
+    else:
+        p.go_back()
     p.locator('.directory header').wait_for()
     assert p.url == 'http://localhost:4173/'
-    print('Swipe, vertical scroll, settings, tab scrolling, graph pan and native Back passed')
+    print('Swipe, scrolling, settings, graph pan and Back passed', 'simulated iOS standalone' if installed else 'browser')
