@@ -8,6 +8,7 @@ person={'resourceName':'people/abc','names':[{'displayName':'Test Person'}],'met
 person['emailAddresses']=[{'value':'remove@example.org'}]
 contacts=[person]
 writes=[]
+deletions=[]
 grants=[]
 def mock(route):
     req=route.request
@@ -31,6 +32,14 @@ def mock(route):
         data={'sub':'1','email':'unit@example.org'}
     elif 'people.googleapis' in url:
         assert 'biographies' not in url
+        if req.method=='DELETE':
+            assert url=='https://people.googleapis.com/v1/people/abc:deleteContact'
+            assert not req.post_data
+            deletions.append(url)
+            if len(deletions)==1:
+                return route.fulfill(status=403,json={})
+            contacts.remove(person)
+            return route.fulfill(status=204,body='')
         if req.method=='GET':
             if 'people/xyz?' in url:
                 return route.fulfill(status=404,json={})
@@ -259,6 +268,39 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             sync_in_settings('Sync now')
             assert p.locator('.line').count()==4
             assert writes==['PATCH','PATCH','POST','POST']
+            def delete_dialog(name):
+                p.locator('.line').filter(has_text=name).click()
+                click('Edit all details')
+                click('Delete contact')
+                dialog=p.locator('dialog.deleteBox')
+                dialog.wait_for()
+                assert not dialog.get_by_role('checkbox').is_checked()
+                return dialog
+            d=delete_dialog('Brand New')
+            d.get_by_text('Cancel').click()
+            assert p.locator('form').is_visible()
+            click('Delete contact')
+            click('Delete from Power Contacts only')
+            p.locator('form').wait_for(state='hidden')
+            assert not deletions
+            click('Settings')
+            sync_in_settings('Sync now')
+            assert not p.locator('.line').filter(has_text='Brand New').count()
+            d=delete_dialog('New Name')
+            assert 'unit@example.org' in d.inner_text()
+            p.set_viewport_size(dict(width=320,height=640))
+            assert d.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+            d.get_by_role('checkbox').check()
+            click('Delete from both')
+            d.get_by_role('alert').wait_for()
+            assert p.locator('.line').filter(has_text='New Name').count()==1
+            click('Delete from both')
+            p.locator('form').wait_for(state='hidden')
+            assert len(deletions)==2 and person not in contacts
+            click('Settings')
+            sync_in_settings('Sync now')
+            assert p.locator('.line').count()==2
+
 
         assert 'private note' not in str(files)
         assert 'mock-private-token' not in str(files)

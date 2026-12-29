@@ -75,15 +75,8 @@ export function matches(
 export function plan(people: Row[], events: Row[], today: string) {
   const week = shift(today, -((localDay(today).getDay() + 6) % 7));
   const reached = new Set<string>();
-  const last = new Map<string, Row>(),
-    due = new Map<string, Row>();
+  const last = new Map<string, Row>();
   for (const e of events) {
-    if (
-      e.kind === "Reminder" &&
-      !e.done &&
-      (!due.has(e.person) || due.get(e.person)!.date > e.date)
-    )
-      due.set(e.person, e);
     if (!interaction(e) || e.date > today) continue;
     if (e.date >= week) reached.add(e.person);
     if (!last.has(e.person) || last.get(e.person)!.date < e.date)
@@ -91,19 +84,12 @@ export function plan(people: Row[], events: Row[], today: string) {
   }
   const queue = people
     .flatMap((p) => {
-      const previous = last.get(p.id),
-        task = due.get(p.id);
+      const previous = last.get(p.id);
       const base = previous?.date || p.met;
-      const checkIn = base ? shift(base, Number(p.cadence || 90)) : "";
-      const action = task && task.date <= shift(today, 6) ? task : undefined;
-      const when = action?.date || checkIn;
-      if (!when || (!action && (checkIn > today || p.snooze > today)))
-        return [];
-      return [{ p, previous, action, when }];
+      if (!base) return [];
+      const when = shift(base, Number(p.cadence || 90));
+      return when > today ? [] : [{ p, previous, when }];
     })
-    .sort(
-      (a, b) =>
-        Number(!!b.action) - Number(!!a.action) || a.when.localeCompare(b.when),
-    );
+    .sort((a, b) => a.when.localeCompare(b.when));
   return { queue, reached, week };
 }

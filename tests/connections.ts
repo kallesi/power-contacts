@@ -25,7 +25,7 @@ test("Suggest one explicit match, skipping connected or tracked pairs", () => {
     [],
   );
 });
-test("Week starts Monday. Conversations are unique and tasks override snoozes.", () => {
+test("Week starts Monday. Conversations are unique and legacy reminders are ignored.", () => {
   const { queue, week, reached } = plan(
     [
       { id: "a", snooze: "2026-04-04" },
@@ -45,6 +45,6 @@ test("Week starts Monday. Conversations are unique and tasks override snoozes.",
   assert.deepEqual([...reached], ["b"]);
   assert.deepEqual(
     queue.map((x) => x.p.id),
-    ["a", "c"],
+    ["c"],
   );
 });

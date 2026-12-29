@@ -1,3 +1,5 @@
+import { NetworkGraph } from "./NetworkGraph";
+import { Layers, Network, X } from "lucide-react";
 import { Picker, contacts } from "./Picker";
 import { Plans } from "./Plans";
 import { circles, type Commit } from "./Circles";
@@ -13,7 +15,6 @@ import {
   Link2,
   MessagesSquare,
   Plus,
-  Route,
   Target,
   Trash2,
 } from "lucide-react";
@@ -40,9 +41,11 @@ type Props = {
 };
 const sections = [
   ["Overview", ChartNoAxesCombined],
+  ["Circles", Layers],
+  ["Graph", Network],
   ["Outreach", Target],
   ["Introductions", Handshake],
-  ["Paths", Route],
+
   ["Plans", CalendarCheck],
 ] as const;
 const fmt = (s: string) =>
@@ -66,30 +69,47 @@ function Person({ p, visit }: { p: Row; visit: Props["visit"] }) {
     </button>
   );
 }
-export function NetworkHub(props: Props) {
+export function NetworkHub(
+  props: Props & {
+    section: string;
+    go: (tab: string) => void;
+    circlePanel: React.ReactNode;
+  },
+) {
   const { people, events, visit, add } = props;
-  const [section, go] = useState(0);
+  const { section, go } = props;
   return (
     <>
       <div className="hubNav">
-        {sections.map(([label, Icon], i) => (
+        {sections.map(([label, Icon]) => (
           <button
             key={label}
-            aria-pressed={section === i}
-            onClick={() => go(i)}
+            aria-pressed={section === label}
+            onClick={() => go(label)}
           >
             <Icon />
             {label}
           </button>
         ))}
       </div>
-      {section === 0 ? (
+      {section === "Circles" ? (
+        props.circlePanel
+      ) : section === "Graph" ? (
+        <div className="workspace hub">
+          <NetworkGraph
+            {...props}
+            renderPerson={(anchor) => (
+              <ContactPaths key={anchor.id} {...props} anchor={anchor} />
+            )}
+          />
+        </div>
+      ) : section === "Overview" ? (
         <Dashboard people={people} events={events} visit={visit} add={add} />
       ) : (
         <div key={section} className="workspace hub">
-          {section === 4 ? (
+          {section === "Plans" ? (
             <Plans {...props} />
-          ) : section === 1 ? (
+          ) : section === "Outreach" ? (
             <Outreach {...props} />
           ) : people.length < 2 ? (
             <section className="tile">
@@ -99,7 +119,7 @@ export function NetworkHub(props: Props) {
               </button>
             </section>
           ) : (
-            <Connections {...props} mapping={section === 3} />
+            <Connections {...props} mapping={false} />
           )}
         </div>
       )}
@@ -119,12 +139,8 @@ function Outreach({
   const today = date();
   const { queue, reached, week } = plan(people, events, today);
   const goal = Number(all.find((r) => r.id === "outreachGoal")?.target || 5);
-  const [filter, set] = useState("All");
   const [limit, more] = useState(20);
-  const items = queue.filter(
-    ({ action }) =>
-      filter === "All" || (filter === "Tasks" ? !!action : !action),
-  );
+  const items = queue;
   return (
     <>
       <header>
@@ -173,30 +189,18 @@ function Outreach({
       </section>
       <div className="toolRow">
         <h2>Who to contact</h2>
-        <div className="picks">
-          {["All", "Tasks", "Check-ins"].map((s) => (
-            <button key={s} onClick={() => set(s)} aria-pressed={filter === s}>
-              {s}
-            </button>
-          ))}
-        </div>
       </div>
-      <p>
-        Open reminders through {fmt(shift(today, 6))} come first, then check-ins
-        past your chosen interval.
-      </p>
       <div className="queue">
-        {items.slice(0, limit).map(({ p, action, previous, when }) => (
+        {items.slice(0, limit).map(({ p, previous, when }) => (
           <section className="tile" key={p.id}>
             <div className="pair">
               <Person p={p} visit={visit} />
               <small className={when < today ? "late" : ""}>
-                {action?.promise ? "Promise" : action ? "Task" : "Check-in"} ·{" "}
-                {fmt(when)}
+                Check-in · {fmt(when)}
               </small>
             </div>
             <p className="brief">
-              {action?.text || nextPrompt(p) || "Pick up where you left off."}
+              {nextPrompt(p) || "Pick up where you left off."}
             </p>
             {previous && (
               <p>
@@ -217,33 +221,6 @@ function Outreach({
                 <MessagesSquare />
                 Log conversation
               </button>
-              {action ? (
-                <button
-                  className="link"
-                  disabled={busy}
-                  onClick={async () => {
-                    if (
-                      await save(action.id, { done: "yes", completed: today })
-                    )
-                      notify("Task completed");
-                  }}
-                >
-                  <Check />
-                  Complete
-                </button>
-              ) : (
-                <button
-                  className="link"
-                  disabled={busy}
-                  onClick={async () => {
-                    if (await save(p.id, { snooze: shift(today, 7) }))
-                      notify("Check-in deferred for 7 days");
-                  }}
-                >
-                  <Clock3 />
-                  In 7 days
-                </button>
-              )}
             </div>
           </section>
         ))}
@@ -265,7 +242,7 @@ export function ContactPaths({ anchor, ...props }: Props & { anchor: Row }) {
     <div className="cardPaths hub">
       {props.people.length < 2 ? (
         <section>
-          <p>Add another contact to explore paths.</p>
+          <p>Add another contact to record a connection.</p>
           <button className="primary" onClick={props.add}>
             New contact
           </button>
@@ -297,22 +274,20 @@ function Connections({
   const start = anchor || people[0];
   const fallback = people.find((p) => p.id !== start.id)!;
   const [from, left] = useState(start.id),
-    [to, right] = useState(() => {
-      const neighbors = graph.get(start.id)!;
-      for (const mid of neighbors.keys()) {
-        for (const end of graph.get(mid)!.keys()) {
-          if (end !== start.id && !neighbors.has(end)) return end;
-        }
-      }
-      return neighbors.keys().next().value || fallback.id;
-    });
+    [to, setTarget] = useState(mapping ? "" : fallback.id),
+    [count, expand] = useState(30);
   const a = anchor || ids.get(from) || start,
     b = ids.get(to) || fallback;
+  const [removing, askRemove] = useState("");
+  function right(id: string) {
+    askRemove("");
+    setTarget(id);
+  }
   const [reason, describe] = useState(""),
     [relation, label] = useState("Colleagues"),
     [scope, focus] = useState(""),
     [archived, archive] = useState(false);
-  const route = path(graph, a.id, b.id);
+  const route = mapping && to ? path(graph, a.id, b.id) : [];
   const selector = (
     caption: string,
     value: string,
@@ -329,18 +304,15 @@ function Connections({
         placeholder="Find a contact…"
         options={[
           ...(optional ? [{ label: "All contacts", value: "" }] : []),
-          ...contacts(
-            people.filter((p) => p.id !== anchor?.id),
-            caption === "To" ? graph.get(a.id) : undefined,
-          ),
+          ...contacts(people.filter((p) => p.id !== anchor?.id)),
         ]}
       />
     </label>
   );
   const pair = (
     <>
-      {!anchor && selector(mapping ? "From" : "First person", a.id, left)}
-      {selector(mapping ? "To" : "Second person", b.id, right)}
+      {!anchor && selector("First person", a.id, left)}
+      {selector("Second person", b.id, right)}
     </>
   );
   const direct = graph.get(a.id)?.get(b.id);
@@ -375,63 +347,102 @@ function Connections({
       );
     }
   };
-  if (mapping)
-    return (
-      <>
-        {anchor ? (
-          <h3>
-            <Route />
-            Paths from {anchor.name}
-          </h3>
-        ) : (
-          <header>
-            <h1>Connection paths</h1>
-          </header>
-        )}
-        <section className="tile graph">
-          <div className="pairing">
-            {pair}
-            {selectorLabel()}
-          </div>
-
-          {a.id === b.id ? (
-            <p>Select two different people.</p>
-          ) : !route.length ? (
-            <p>
-              No recorded path. Add a connection you know about or record who
-              introduced you.
-            </p>
-          ) : (
-            <div key={route.join(":")} className="chain">
-              {route.map((id, i) => (
-                <div key={id}>
-                  {i > 0 && (
-                    <div className="wire">
-                      <span>{graph.get(id)?.get(route[i - 1])}</span>
-                    </div>
-                  )}
-                  <Person p={ids.get(id)!} visit={visit} />
-                  {ids.get(id)!.circles && (
-                    <div className="chips pathCircles">
-                      {circles(ids.get(id)!).map((name) => (
-                        <button
-                          type="button"
-                          key={name}
-                          onClick={() => openCircle(name)}
-                        >
-                          <i style={{ background: circleColor(name) }} />
-                          {name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </>
+  if (mapping) {
+    const neighbors = Array.from(graph.get(a.id)!, ([id, label]) => ({
+      person: ids.get(id)!,
+      label,
+    })).sort((x, y) => x.person.name.localeCompare(y.person.name));
+    const selected = ids.get(to);
+    const badges = (p: Row) => (
+      <div className="chips pathCircles">
+        {circles(p).map((name) => (
+          <button key={name} onClick={() => openCircle(name)}>
+            <i style={{ background: circleColor(name) }} />
+            {name}
+          </button>
+        ))}
+      </div>
     );
+    return (
+      <section className="tile ego">
+        <h3>
+          <Network />
+          {a.name}’s network <small>{neighbors.length}</small>
+        </h3>
+        {badges(a)}
+        <div className="findConnection">
+          <Picker
+            label="Find a connection"
+            search
+            value={selected?.id || ""}
+            onChange={right}
+            options={contacts(
+              people.filter((p) => p.id !== a.id),
+              graph.get(a.id),
+            )}
+            placeholder="Find or add a connection…"
+          />
+          {selected && (
+            <button title="Clear connection" onClick={() => right("")}>
+              <X />
+            </button>
+          )}
+        </div>
+        {selected && (
+          <div className="selectedConnection">
+            {!direct && (
+              <>
+                <p>
+                  {route.length
+                    ? "Connected through " +
+                      route
+                        .slice(1, -1)
+                        .map((id) => ids.get(id)!.name)
+                        .join(" → ")
+                    : "No recorded connection."}
+                </p>
+                <small>
+                  Record a direct relationship if they know each other.
+                </small>
+              </>
+            )}
+            <div className="pairing">{selectorLabel()}</div>
+          </div>
+        )}
+        {!neighbors.length && (
+          <p>
+            No connections recorded. Search for someone they know to add the
+            first link.
+          </p>
+        )}
+        <div className="knownPeople">
+          {neighbors.slice(0, count).map(({ person: p, label }) => (
+            <div key={p.id} className={p.id === to ? "currentNeighbor" : ""}>
+              <div className="neighborLine">
+                <Person p={p} visit={visit} />
+                <button
+                  className="edgeLabel"
+                  onClick={() => right(to === p.id ? "" : p.id)}
+                >
+                  {label === "Introducer"
+                    ? a.introducer === p.id
+                      ? "Introduced by"
+                      : "Introduced you to"
+                    : label}
+                </button>
+              </div>
+              {badges(p)}
+            </div>
+          ))}
+        </div>
+        {neighbors.length > count && (
+          <button className="link" onClick={() => expand(count + 30)}>
+            Show more
+          </button>
+        )}
+      </section>
+    );
+  }
   function selectorLabel() {
     if (direct)
       return (
@@ -445,21 +456,19 @@ function Connections({
               type="button"
               className="link"
               disabled={busy}
-              onClick={() => {
-                if (
-                  confirm(
-                    "Remove the recorded link between " +
-                      a.name +
-                      " and " +
-                      b.name +
-                      "?",
-                  )
-                )
-                  save(known.id, { deleted: "yes" });
+              onClick={async () => {
+                if (removing !== known.id) {
+                  askRemove(known.id);
+                  return;
+                }
+                if (await save(known.id, { deleted: "yes" })) {
+                  askRemove("");
+                  right("");
+                }
               }}
             >
               <Trash2 />
-              Remove link
+              {removing === known.id ? "Confirm removal" : "Remove link"}
             </button>
           )}
         </div>
@@ -677,25 +686,6 @@ function Connections({
               )}
               {archived && (
                 <div className="tools">
-                  {e.introduced && (
-                    <button
-                      className="outline"
-                      onClick={() =>
-                        openEntry({
-                          kind: "Reminder",
-                          person: e.a,
-                          text:
-                            "How did the introduction to " +
-                            second.name +
-                            " go?",
-                          date: shift(date(), 14),
-                        })
-                      }
-                    >
-                      <CalendarCheck />
-                      Plan a follow-up
-                    </button>
-                  )}
                   <button
                     disabled={busy}
                     onClick={() =>

@@ -21,11 +21,6 @@ export function measure(
   const interactions = events.filter((e) => interaction(e) && within(e.date));
   const reached = new Set(interactions.map((e) => e.person));
   const met = people.filter((p) => within(p.met));
-  const promises = events.filter(
-    (e) =>
-      e.kind === "Reminder" && e.promise && within(e.date) && e.date < today,
-  );
-  const kept = promises.filter((e) => e.completed && e.completed <= e.date);
   const weeks = Array.from({ length: days / 7 }, (_, i) => {
     const from = shift(start, i * 7),
       to = shift(from, 6);
@@ -43,5 +38,11 @@ export function measure(
       a.push(p);
       sources.set(p.introducer, a);
     }
-  return { interactions, reached, met, promises, kept, weeks, sources };
+  return { interactions, reached, met, weeks, sources };
+}
+
+export function heat(last: string | undefined, today: string) {
+  if (!last) return 0;
+  const age = (Date.parse(today) - Date.parse(last)) / 86400000;
+  return age < 0 ? 0 : age <= 7 ? 3 : age <= 30 ? 2 : age <= 90 ? 1 : 0;
 }

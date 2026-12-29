@@ -111,15 +111,16 @@ export function Dashboard({
           ?.scrollIntoView({ block: "nearest" }),
       );
   }
-  const { interactions, reached, met, promises, kept, weeks, sources } =
-    measure(people, events, today, days);
+  const { interactions, reached, met, weeks, sources } = measure(
+    people,
+    events,
+    today,
+    days,
+  );
   const ids = new Map(people.map((p) => [p.id, p]));
   const coverage = people.length
     ? Math.round((reached.size * 100) / people.length)
     : 0;
-  const overdue = events
-    .filter((e) => e.kind === "Reminder" && !e.done && e.date < today)
-    .reverse();
   const prior = new Map<string, string>();
   for (const e of events)
     if (interaction(e) && e.date <= today && !prior.has(e.person))
@@ -137,7 +138,7 @@ export function Dashboard({
     "People reached": people.filter((p) => reached.has(p.id)),
     "New connections": met,
     Conversations: interactions,
-    "Promises on time": promises,
+
     "Not reached": people.filter((p) => !reached.has(p.id)),
   };
   const records = week
@@ -148,11 +149,7 @@ export function Dashboard({
     ["People reached", reached.size, Users],
     ["New connections", met.length, UserPlus],
     ["Conversations", interactions.length, MessagesSquare],
-    [
-      "Promises on time",
-      promises.length ? kept.length + " / " + promises.length : "—",
-      Handshake,
-    ],
+    ["Not reached", people.length - reached.size, Clock3],
   ] as const;
   const row = (e: Row) => (
     <button className="jump" key={e.id} onClick={() => visit(e.person || e.id)}>
@@ -260,14 +257,6 @@ export function Dashboard({
         </section>
         <section className="tile">
           <h3>
-            <Clock3 />
-            Overdue follow-ups
-          </h3>
-          {overdue.map(row)}
-          {!overdue.length && <p>No outstanding reminders before today.</p>}
-        </section>
-        <section className="tile">
-          <h3>
             <Network />
             Introductions
           </h3>
@@ -323,11 +312,10 @@ export function Dashboard({
         <summary>How these measures work</summary>
         <p>
           The period ends today. Reach counts unique people with logged
-          conversations, including calls and messages. Notes, future entries and
-          reminders are excluded. Coverage divides reach by all saved contacts.
-          New connections use first meeting dates, not imports. Promises count
-          commitments due in the period before today, completed by their due
-          date. Missing logs can understate any measure.
+          conversations, including calls and messages. Notes and future entries
+          are excluded. Coverage divides reach by all saved contacts. New
+          connections use first meeting dates. Missing logs can understate any
+          measure.
         </p>
       </details>
     </div>
@@ -337,7 +325,6 @@ type CalendarProps = Props & {
   day: string;
   pick: (d: string) => void;
   edit: (e: Row) => void;
-  finish: (e: Row) => void;
 };
 export function Calendar({
   people,
@@ -346,7 +333,6 @@ export function Calendar({
   pick,
   edit,
   visit,
-  finish,
 }: CalendarProps) {
   const today = date(),
     first = day.slice(0, 8) + "01",
@@ -361,14 +347,6 @@ export function Calendar({
   }
   const selected = byDay.get(day) || [];
   const cells = Array.from({ length: 42 }, (_, i) => shift(start, i));
-  const tone = (e: Row) =>
-    e.kind !== "Reminder"
-      ? "conversation"
-      : e.done
-        ? "done"
-        : e.promise
-          ? "commitment"
-          : "task";
   return (
     <div className="workspace planner">
       <header>
@@ -378,11 +356,11 @@ export function Calendar({
         </button>
         <button
           className="primary"
-          disabled={!people.length}
-          onClick={() => edit({ date: day, kind: "Reminder" })}
+          disabled={!people.length || day > today}
+          onClick={() => edit({ date: day, kind: "Interaction" })}
         >
           <Plus />
-          Reminder
+          Log interaction
         </button>
       </header>
       <div className="schedule">
@@ -424,7 +402,7 @@ export function Calendar({
                     <strong>{+d.slice(8)}</strong>
                     <div>
                       {entries.slice(0, 2).map((e) => (
-                        <span className={tone(e)} key={e.id}>
+                        <span className="conversation" key={e.id}>
                           {index.get(e.person)}
                         </span>
                       ))}
@@ -438,9 +416,6 @@ export function Calendar({
           </div>
           <div className="legend">
             <span className="conversation">Conversation</span>
-            <span className="task">Reminder</span>
-            <span className="commitment">Promise</span>
-            <span className="done">Done</span>
           </div>
         </section>
         <section className="tile agenda">
@@ -456,8 +431,8 @@ export function Calendar({
           {!selected.length && (
             <p>
               {people.length
-                ? "Nothing scheduled or logged."
-                : "Add a contact first to schedule a follow-up."}
+                ? "No conversations logged."
+                : "Add a contact first to log a conversation."}
             </p>
           )}
           {selected.map((e) => (
@@ -467,28 +442,11 @@ export function Calendar({
                 <ArrowUpRight />
               </button>
               <button className="eventText" onClick={() => edit(e)}>
-                <span className={tone(e)}>
-                  {e.done ? "Completed" : e.promise ? "Promise" : e.kind}
-                </span>
+                <span className="conversation">{e.kind}</span>
                 {e.text}
               </button>
-              {e.kind === "Reminder" && (
-                <button className="outline" onClick={() => finish(e)}>
-                  <Check />
-                  {e.done ? "Reopen" : "Complete"}
-                </button>
-              )}
             </div>
           ))}
-          {day <= today && !!people.length && (
-            <button
-              className="link"
-              onClick={() => edit({ date: day, kind: "Interaction" })}
-            >
-              <NotebookPen />
-              Log interaction
-            </button>
-          )}
         </section>
       </div>
     </div>

@@ -193,6 +193,7 @@ async function request(
       "Google API " + r.status + ". Check permissions and reconnect.",
     );
   }
+  if (init.method === "DELETE") return;
   return r.json();
 }
 export async function snapshots() {
@@ -401,4 +402,29 @@ export async function writeGoogle(
     }
   }
   return local;
+}
+
+export async function deleteGoogleContact(p: Row) {
+  const ref = resourceOf(p);
+  if (
+    !/^people\/[\w-]+$/.test(ref) ||
+    p.missing ||
+    !session ||
+    session.sub !== localStorage.pcAccount ||
+    !online()
+  )
+    throw Error("Check the linked account and sync again.");
+  const url = peopleApi + ref;
+  const before: GooglePerson = await request(
+    url + "?personFields=metadata,names&sources=READ_SOURCE_TYPE_CONTACT",
+  );
+  if (
+    before.resourceName !== ref ||
+    !before.metadata?.sources?.some((s) => s.type === "CONTACT") ||
+    (p.google_name &&
+      before.names?.[0]?.displayName &&
+      before.names[0].displayName !== p.google_name)
+  )
+    throw Error("This Google contact changed. Sync and review it first.");
+  await request(url + ":deleteContact", { method: "DELETE" });
 }

@@ -600,26 +600,15 @@ export function Appearance() {
 export function QuickEntry({ kind, entry }: { kind: string; entry: Row }) {
   const [text, write] = useState(entry.text || "");
   const [day, pick] = useState(entry.date || date());
-  const reminder = kind === "Reminder";
-  const suggestions = reminder
-    ? [
-        "Check in",
-        "Plan coffee",
-        "Send a thank-you",
-        "Make an introduction",
-        "Share a resource",
-      ]
-    : [
-        "Caught up",
-        "Met for the first time",
-        "Discussed a project",
-        "Shared advice",
-        "Made an introduction",
-      ];
-  const dates = reminder
-    ? ["Today", "Tomorrow", "In a week", "In 30 days"]
-    : ["Today", "Yesterday", "A week ago"];
-  const offsets = reminder ? [0, 1, 7, 30] : [0, -1, -7];
+  const suggestions = [
+    "Caught up",
+    "Met for the first time",
+    "Discussed a project",
+    "Shared advice",
+    "Made an introduction",
+  ];
+  const dates = ["Today", "Yesterday", "A week ago"],
+    offsets = [0, -1, -7];
   return (
     <>
       {!entry.id && (
@@ -643,7 +632,7 @@ export function QuickEntry({ kind, entry }: { kind: string; entry: Row }) {
         required
         value={text}
         onChange={(e) => write(e.target.value)}
-        placeholder={reminder ? "What should you remember?" : "Add details…"}
+        placeholder="Add details…"
       />
       <div className="picks">
         {dates.map((d, i) => (
@@ -662,7 +651,7 @@ export function QuickEntry({ kind, entry }: { kind: string; entry: Row }) {
         aria-label="Date"
         type="date"
         required
-        max={reminder ? undefined : date()}
+        max={date()}
         value={day}
         onChange={(e) => pick(e.target.value)}
       />

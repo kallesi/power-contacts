@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { measure, shift } from "../src/metrics.ts";
+import { measure, shift, heat } from "../src/metrics.ts";
 test("Reach deduplicates people and respects period boundaries", () => {
   const today = "2024-03-01";
   assert.equal(shift(today, -1), "2024-02-29");
@@ -29,10 +29,17 @@ test("Reach deduplicates people and respects period boundaries", () => {
   assert.equal(result.interactions.length, 2);
   assert.equal(result.reached.size, 1);
   assert.equal(result.met.length, 1);
-  assert.equal(result.promises.length, 2);
-  assert.equal(result.kept.length, 1);
   assert.deepEqual(
     result.weeks.map((w) => w.contacts.size),
     [1, 0, 0, 1],
+  );
+});
+
+test("Warmth fades by calendar days and defaults to cold without a conversation", () => {
+  const today = "2026-03-16";
+  assert.equal(heat(undefined, today), 0);
+  assert.deepEqual(
+    [0, 7, 8, 30, 31, 90, 91].map((n) => heat(shift(today, -n), today)),
+    [3, 3, 2, 2, 1, 1, 0],
   );
 });

@@ -1,3 +1,5 @@
+import { Warmth, heat, levels } from "./Warmth";
+import { DeleteContact } from "./DeleteContact";
 import { Picker, contacts } from "./Picker";
 import {
   Circles,
@@ -31,7 +33,6 @@ import { createRoot } from "react-dom/client";
 import {
   Users,
   Coffee,
-  Handshake,
   ChartNoAxesCombined,
   MessagesSquare,
   ArrowDown,
@@ -44,7 +45,7 @@ import {
   Search,
   Plus,
   Settings,
-  Bell,
+  Thermometer,
   Clock3,
   ArrowLeft,
   Mail,
@@ -105,8 +106,8 @@ import { interaction, shift } from "./metrics";
 
 import "./theme.css";
 import "./hub.css";
-const filters = ["All contacts", "Unassigned", "Reminders", "Reconnect"];
-const icons = [Users, Layers, Bell, Clock3];
+const filters = ["All contacts", "Unassigned", "Warmth"];
+const icons = [Users, Layers, Thermometer];
 const colors = [
   "#7155b1",
   "#b0642c",
@@ -151,6 +152,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     [id, pick] = useState("0"),
     [detail, show] = useState(false),
     [page, setPage] = useState(""),
+    [networkTab, changeNetworkTab] = useState("Overview"),
+    [temperature, selectHeat] = useState(-1),
     [activeCircle, setActiveCircle] = useState(""),
     [day, pickDay] = useState(() => date()),
     [filter, filterBy] = useState(filters[0]),
@@ -189,22 +192,15 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   const live = new Set(people.map((p) => p.id));
   const today = date();
   const events = all
-    .filter((r) => r.kind !== "person" && live.has(r.person))
+    .filter(
+      (r) => r.kind !== "person" && r.kind !== "Reminder" && live.has(r.person),
+    )
     .sort((a, b) => b.date.localeCompare(a.date));
-  const due = events.filter((r) => r.kind === "Reminder" && !r.done).reverse();
-  const pending = new Set(due.map((e) => e.person));
   const last = new Map<string, string>();
   for (const e of events)
     if (interaction(e) && e.date <= today && !last.has(e.person))
       last.set(e.person, e.date);
-  function reconnect(p: Row) {
-    const d = last.get(p.id) || p.met;
-    return !d || shift(d, Number(p.cadence || 90)) <= today;
-  }
-  const nextDue = new Map(
-    due.map((e) => [e.person, e.date] as const).reverse(),
-  );
-  const byDate = filter === filters[2] ? nextDue : last;
+
   const differences = "Google differences";
   const hasDifferences = (p: Row) =>
     !p.missing && Object.keys(labels).some((key) => difference(p, key));
@@ -213,8 +209,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       (filter === filters[0] ||
         (filter === differences && hasDifferences(r)) ||
         (filter === filters[1] && !circles(r).length) ||
-        (filter === filters[2] && pending.has(r.id)) ||
-        (filter === filters[3] && reconnect(r)) ||
+        (filter === filters[2] &&
+          (temperature < 0 || heat(last.get(r.id), today) === temperature)) ||
         (filter.startsWith("● ") && circles(r).includes(filter.slice(2)))) &&
       Object.entries(criteria).every(([key, v]) => !v || r[key] === v) &&
       q
@@ -229,7 +225,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   );
   function value(r: Row) {
     return sort === "last"
-      ? byDate.get(r.id) || ""
+      ? last.get(r.id) || ""
       : sort === "circles"
         ? circles(r)[0] || ""
         : r[sort] || "";
@@ -250,9 +246,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       <button
         className={"col-" + field}
         onClick={() => {
-          reverse(
-            field === sort ? !desc : field === "last" && filter !== filters[2],
-          );
+          reverse(field === sort ? !desc : field === "last");
           order(field);
         }}
       >
@@ -302,7 +296,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     filterBy(s);
     refine({});
     order(s === filters[2] ? "last" : "name");
-    reverse(false);
+    reverse(s === filters[2]);
+    selectHeat(-1);
     search("");
     select("");
     show(false);
@@ -316,12 +311,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   function route(name: string) {
     view(filters[0]);
     setPage(name);
-  }
-  function toggle(e: Row) {
-    return edit(e.id, {
-      done: e.done ? "" : "yes",
-      completed: e.done ? "" : date(),
-    });
+    if (name === "Network") changeNetworkTab("Overview");
   }
   function editEvent(e: Row) {
     popup(e.kind);
@@ -588,7 +578,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     } else if (v.text) {
       const dataOwner = v.person ?? entry.person ?? person?.id;
       if (!live.has(dataOwner)) return fail("Choose a contact.");
-      if (modal === "Reminder") v.promise = v.promise ? "yes" : "";
       if (
         await edit(entry.id || crypto.randomUUID(), {
           ...v,
@@ -641,9 +630,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
           </>
         ) : (
           filters[i]
-        )}
-        {i === 2 && !!due.length && (
-          <small className="count desk">{due.length}</small>
         )}
       </button>
     );
@@ -740,7 +726,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   const networkProps = {
     openCircle: (name: string) => {
       setActiveCircle(name);
-      route("Circles");
+      route("Network");
+      changeNetworkTab("Circles");
     },
     circleColor,
     commit,
@@ -797,7 +784,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     return saved;
   }
 
-  const reminder = due.find((e) => e.person === r?.id);
   async function saveDetail(field: string, value: string) {
     const key = r.id;
     pick(key);
@@ -813,11 +799,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   }
   const isContact = modal === "New contact" || modal === "Edit contact";
   const log = (e: Row) => {
-    const label = e.done ? "Completed" : e.promise ? "Promise" : e.kind;
+    const label = e.kind;
     const icons: Record<string, typeof Phone> = {
-      Completed: Check,
-      Promise: Handshake,
-      Reminder: Bell,
       Call: Phone,
       Message: MessageCircle,
       Meeting: Users,
@@ -833,26 +816,12 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
           </span>
           <span className="logBody">
             <span className="logMeta">
-              <strong>{e.promise ? "Promise" : e.kind}</strong>
+              <strong>{e.kind}</strong>
               <time dateTime={e.date}>{format(e.date)}</time>
             </span>
             <span className="logText">{e.text}</span>
-            {e.done && (
-              <small>
-                Completed{e.completed ? " · " + format(e.completed) : ""}
-              </small>
-            )}
           </span>
         </button>
-        {e.kind === "Reminder" && (
-          <button
-            className="logToggle"
-            title={e.done ? "Reopen" : "Complete"}
-            onClick={() => toggle(e)}
-          >
-            {e.done ? <RefreshCw /> : <Check />}
-          </button>
-        )}
       </article>
     );
   };
@@ -924,54 +893,51 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         </button>
         {nav(0)}
         {pages}
-        {[2, 3].map(nav)}
-        <button
-          className={page === "Circles" || filter.startsWith("● ") ? "on" : ""}
-          onClick={() => route("Circles")}
-        >
-          <Layers />
-          Circles
-        </button>
+        {nav(2)}{" "}
       </nav>
       <section inert={!!modal} className="directory">
-        {page === "Circles" ? (
-          <Circles
-            {...circleData}
-            notify={tell}
-            newContact={(circle, name) => {
-              popup("New contact");
-              setEntry({ circle, name });
-            }}
-            selected={activeCircle}
-            onSelect={setActiveCircle}
-            paths={(anchor, openCircle) => (
-              <ContactPaths
-                {...networkProps}
-                anchor={anchor}
-                openCircle={openCircle}
-              />
-            )}
-            all={all}
-            people={people}
-            last={last}
-            due={reconnect}
-            view={view}
-            visit={openPerson}
-            busy={busy}
-            commit={commit}
-          />
-        ) : page === "Calendar" ? (
+        {page === "Calendar" ? (
           <Calendar
             day={day}
             pick={pickDay}
             edit={editEvent}
-            finish={toggle}
             people={people}
             events={events}
             visit={openPerson}
           />
         ) : page === "Network" ? (
-          <NetworkHub {...networkProps} />
+          <NetworkHub
+            {...networkProps}
+            section={networkTab}
+            go={changeNetworkTab}
+            circlePanel={
+              <Circles
+                {...circleData}
+                notify={tell}
+                newContact={(circle, name) => {
+                  popup("New contact");
+                  setEntry({ circle, name });
+                }}
+                selected={activeCircle}
+                onSelect={setActiveCircle}
+                paths={(anchor, openCircle) => (
+                  <ContactPaths
+                    {...networkProps}
+                    anchor={anchor}
+                    openCircle={openCircle}
+                  />
+                )}
+                all={all}
+                people={people}
+                last={last}
+
+                view={view}
+                visit={openPerson}
+                busy={busy}
+                commit={commit}
+              />
+            }
+          />
         ) : (
           <>
             <header>
@@ -1038,8 +1004,33 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 )}
               </div>
             </div>
-            {filter === filters[3] && (
-              <p>Check-in due or no recorded conversation</p>
+            {filter === filters[2] && (
+              <div className="heatScale" aria-label="Filter by warmth">
+                {levels.map((label, n) => (
+                  <button
+                    key={label}
+                    className={"heat" + n}
+                    aria-pressed={temperature === n}
+                    onClick={() => {
+                      selectHeat(temperature === n ? -1 : n);
+                      more(80);
+                      select("");
+                    }}
+                  >
+                    <b>{label}</b>
+                    <small>
+                      {
+                        [
+                          "91+ days / never",
+                          "31–90 days",
+                          "8–30 days",
+                          "0–7 days",
+                        ][n]
+                      }
+                    </small>
+                  </button>
+                ))}
+              </div>
             )}
             <div className="scroll" key={filter + q + sort + desc}>
               <div className="thead desk">
@@ -1048,11 +1039,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 {column("circles", "Circle")}
                 {column(
                   "last",
-                  filter === filters[2] ? "Due date" : "Last contact",
+                  filter === filters[2] ? "Warmth" : "Last contact",
                 )}
               </div>
               {list.slice(0, limit).map((p) => {
-                const when = byDate.get(p.id);
+                const when = last.get(p.id);
                 const group = circles(p)[0];
                 const tint = circleColor(group);
                 return (
@@ -1071,13 +1062,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                             {p.role || p.email || p.phone}
                           </small>
                           <small className="mobile">
-                            {filter === filters[2] && when
-                              ? format(when)
-                              : [p.role, p.company]
-                                  .filter(Boolean)
-                                  .join(" · ") ||
-                                p.email ||
-                                p.phone}
+                            {filter === filters[2] ? (
+                              <Warmth last={when} />
+                            ) : (
+                              [p.role, p.company].filter(Boolean).join(" · ") ||
+                              p.email ||
+                              p.phone
+                            )}
                           </small>
                         </div>
                       </div>
@@ -1095,7 +1086,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                           : ""}
                       </span>
                       <span className="col-last">
-                        {when ? format(when) : "—"}
+                        {filter === filters[2] ? (
+                          <Warmth last={when} />
+                        ) : when ? (
+                          format(when)
+                        ) : (
+                          "—"
+                        )}
                       </span>
                     </button>
                   </div>
@@ -1132,13 +1129,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         <div className="mobile bar">
           {nav(0)}
           {pages}
-          <button
-            className={page === "Circles" ? "on" : ""}
-            onClick={() => route("Circles")}
-          >
-            <Layers />
-            Circles
-          </button>
+          {nav(2)}
           {settings}
         </div>
       </section>
@@ -1198,6 +1189,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   busy={busy}
                 />
                 {fieldNotice("name", undefined, true)}
+                <Warmth last={last.get(r.id)} />
                 <p>{[r.role, r.company].filter(Boolean).join(" at ")}</p>
                 {fieldNotice("role", undefined, true)}
                 {fieldNotice("company", undefined, true)}
@@ -1285,14 +1277,10 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     Email
                   </a>
                 )}
-                <button onClick={() => popup("Reminder")}>
-                  <Bell />
-                  Remind
-                </button>
               </div>
             </div>
             <div className="tabs">
-              {["Overview", "Relationship", "Paths", "Activity", "Notes"].map(
+              {["Overview", "Relationship", "Network", "Activity", "Notes"].map(
                 (t) => (
                   <button
                     key={t}
@@ -1305,7 +1293,9 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
               )}
             </div>
             <div className="cards">
-              {tab === "Paths" && <ContactPaths {...networkProps} anchor={r} />}
+              {tab === "Network" && (
+                <ContactPaths {...networkProps} anchor={r} />
+              )}
               {tab === "Relationship" && (
                 <Relationship
                   r={r}
@@ -1389,15 +1379,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       Edit all details
                     </button>
                   </section>
-                  {reminder && (
-                    <>
-                      <h3>
-                        <CalendarDays />
-                        Next reminder
-                      </h3>
-                      <section>{log(reminder)}</section>
-                    </>
-                  )}
                 </>
               )}
               {tab === "Overview" && (
@@ -1640,10 +1621,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                           { value: "circles", label: "Circle" },
                           {
                             value: "last",
-                            label:
-                              filter === filters[2]
-                                ? "Due date"
-                                : "Last contact",
+                            label: "Last contact",
                           },
                         ]}
                       />
@@ -1922,18 +1900,14 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       Unassigned
                     </button>
                     <button type="button" onClick={() => view(filters[2])}>
-                      <Bell />
-                      Reminders
+                      <Thermometer />
+                      Warmth
                     </button>
                     <h3>Circles</h3>
                     {circleButtons}
                     {!groups.length && (
                       <p>Add a circle when editing a contact.</p>
                     )}
-                    <button type="button" onClick={() => view(filters[3])}>
-                      <Clock3 />
-                      Reconnect
-                    </button>
                   </>
                 ) : modal === "Google setup" ? (
                   <>
@@ -2223,22 +2197,18 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       )}
                     <button className="primary">Save contact</button>
                     {modal === "Edit contact" && (
-                      <button
-                        type="button"
-                        className="danger"
-                        onClick={async () => {
-                          if (
-                            confirm(
-                              "Remove this contact from Power Contacts only?",
-                            ) &&
-                            (await edit(r.id, { deleted: "yes" }))
-                          )
+                      <DeleteContact
+                        key={r.id}
+                        person={r}
+                        remove={async () => {
+                          const ok = await edit(r.id, { deleted: "yes" });
+                          if (ok) {
                             show(false);
+                            tell("Contact deleted");
+                          }
+                          return ok;
                         }}
-                      >
-                        <Trash2 />
-                        Delete contact
-                      </button>
+                      />
                     )}
                   </>
                 ) : (
@@ -2258,17 +2228,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     ) : (
                       <p>{r?.name}</p>
                     )}
-                    {modal === "Reminder" && (
-                      <label className="promise">
-                        <input
-                          type="checkbox"
-                          name="promise"
-                          defaultChecked={!!entry.promise}
-                        />
-                        I promised to do this
-                      </label>
-                    )}
-                    {!["Reminder", "Note"].includes(modal) && (
+                    {modal !== "Note" && (
                       <Picker
                         label="Interaction type"
                         name="kind"

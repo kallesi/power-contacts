@@ -1,0 +1,27 @@
+"""Run against dist on port 4173 with simulated touch."""
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path='/usr/bin/chromium')
+    p=browser.new_page(viewport={'width':320,'height':568},has_touch=True,is_mobile=True,color_scheme='dark')
+    p.set_default_timeout(6000)
+    p.goto('http://localhost:4173/')
+    def tap(name):
+        p.get_by_text(name,exact=True).filter(visible=True).last.tap()
+    tap('Warmth')
+    assert p.locator('.line .who .warmth').first.inner_text().startswith('Hot')
+    p.locator('.heatScale button').first.tap()
+    assert p.locator('.line').count()
+    assert not p.locator('.line .who .warmth:not(.heat0)').count()
+    p.locator('.line .who').filter(has_text='Never contacted').first.tap()
+    assert 'Never contacted' in p.locator('.summary .warmth').inner_text()
+    tap('Edit all details')
+    tap('Delete contact')
+    dialog=p.locator('.deleteBox')
+    assert dialog.is_visible() and not dialog.locator('input').count()
+    p.keyboard.press('Escape')
+    assert not dialog.is_visible() and p.locator('form').is_visible()
+    tap('Delete contact')
+    dialog.locator('footer button').last.tap()
+    p.locator('form').wait_for(state='hidden')
+    assert not p.get_by_text('Reminders',exact=True).count()
+    print('Warmth sort, cold contacts and in-app deletion passed')

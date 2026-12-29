@@ -45,18 +45,18 @@ with sync_playwright() as pw:
     picker.fill('test le')
     picker.press('Enter')
     assert picker.input_value()=='Test Lead'
-    p.check('[name=promise]')
+    assert not p.locator('[name=promise]').count()
     p.fill('textarea','Send reading list')
     p.fill('[name=date]',str(date.today()-timedelta(days=1)))
     click('Save')
-    click('Complete')
+    p.locator('.eventText').wait_for()
     click('Network')
-    assert p.locator('.stats b').all_text_contents()==['0','1','0','0 / 1']
+    assert p.locator('.stats b').all_text_contents()==['1','1','1','0']
     p.reload()
     p.fill('input[name=pass]','calendar test passphrase')
     click('Unlock')
     click('Network')
-    assert p.locator('.stats b').all_text_contents()==['0','1','0','0 / 1']
+    assert p.locator('.stats b').all_text_contents()==['1','1','1','0']
     click('New connections')
     click('Test Lead')
     p.locator('.chips').get_by_text('Aunt',exact=True).wait_for()
@@ -66,4 +66,4 @@ with sync_playwright() as pw:
     p.get_by_text('Prefers email').wait_for()
     for answer in ['Curious','Outdoors','Conference','Every 14 days']:
         p.get_by_text(answer,exact=True).wait_for()
-    print('Relationship, calendar, late promise and dashboard reload passed')
+    print('Relationship, calendar, conversation and dashboard reload passed')

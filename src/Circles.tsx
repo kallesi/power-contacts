@@ -1,3 +1,4 @@
+import { Warmth } from "./Warmth";
 import { Picker } from "./Picker";
 import { useState, useRef, type ReactNode, type CSSProperties } from "react";
 import {
@@ -247,7 +248,7 @@ type Props = Index & {
   people: Row[];
   all: Row[];
   last: Map<string, string>;
-  due: (p: Row) => boolean;
+
   view: (filter: string) => void;
   visit: (id: string) => void;
   commit: Commit;
@@ -264,7 +265,7 @@ export function Circles({
   people,
   all,
   last,
-  due,
+
   visit,
   view,
   commit,
@@ -418,14 +419,10 @@ export function Circles({
           <Users />
           {unassigned.length} unassigned
         </button>
-        <button onClick={() => view("Reconnect")}>
+        <button onClick={() => view("Warmth")}>
           <Clock3 />
-          Reconnect
-        </button>
-        <button onClick={() => view("Reminders")}>
-          <Bell />
-          Reminders
-        </button>
+          Warmth
+        </button>{" "}
       </div>
       <div className="circleLayout">
         <section className="tile circleChart">
@@ -553,8 +550,9 @@ export function Circles({
                 </button>
               </h3>
               <p>
-                {members.length} members · {members.filter(due).length} due for
-                a check-in
+                {members.length} members ·{" "}
+                {members.filter((p) => (last.get(p.id) || "") >= since).length}{" "}
+                reached in 30 days{" "}
               </p>
               <div className="circleControls">
                 {mode === "members" ? (
@@ -635,7 +633,7 @@ export function Circles({
                         )
                       ) : (
                         <>
-                          {due(p) && <small>Due</small>}
+                          <Warmth compact last={last.get(p.id)} />
                           <ChevronRight />
                         </>
                       )}
@@ -655,7 +653,7 @@ export function Circles({
                       people.length > 1 && (
                         <button
                           className="link memberPath"
-                          aria-label={"Paths from " + p.name}
+                          aria-label={"Network of " + p.name}
                           onClick={() => {
                             previousScroll.current =
                               listRef.current?.scrollTop || 0;
@@ -664,7 +662,7 @@ export function Circles({
                           }}
                         >
                           <Route />
-                          Paths
+                          Network
                         </button>
                       )
                     )}

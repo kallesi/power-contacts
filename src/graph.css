@@ -1,0 +1,380 @@
+.graphPage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.graphMain,
+.graphSide,
+.graphSide > * {
+  min-width: 0;
+}
+.graphSide {
+  display: grid;
+  gap: 12px;
+}
+.graphHeading,
+.graphHeading h2,
+.mapTools,
+.graphFilters,
+.mapLegend,
+.neighborLine,
+.findConnection,
+.connectorRow,
+.overlaps button span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.graphHeading,
+.neighborLine,
+.connectorRow {
+  justify-content: space-between;
+}
+.graphHeading h2 {
+  font-size: 17px;
+}
+.graphHeading .picker {
+  margin: 0;
+  width: 42%;
+}
+.graphFilters {
+  padding: 10px 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.graphFilters button {
+  white-space: nowrap;
+  flex: none;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  gap: 4px;
+  padding: 6px 10px;
+}
+.graphFilters i,
+.overlaps i {
+  margin: 0;
+  width: 10px;
+  height: 10px;
+}
+.graphFilters button[aria-pressed="true"],
+.overlaps button[aria-pressed="true"],
+.currentNeighbor {
+  background: var(--soft);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.mapScene {
+  background:
+    radial-gradient(var(--line) 0.9px, transparent 1px) 0 0/16px 16px,
+    var(--shade);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+}
+.mapTools {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  z-index: 1;
+  gap: 3px;
+  background: var(--surface);
+  padding: 3px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px #082a491a;
+}
+.mapTools button {
+  padding: 6px;
+  color: var(--blue);
+  min-width: 32px;
+}
+.networkCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4/3;
+  max-height: 62dvh;
+  font-size: 15px;
+  overflow: hidden;
+}
+.networkCanvas[data-zoom="true"],
+.networkCanvas[data-zoom="true"] * {
+  cursor: grab;
+  touch-action: none;
+}
+.networkCanvas [role="button"] {
+  cursor: pointer;
+  outline: none;
+}
+.networkCanvas [role="button"]:is(:focus-visible, :hover) circle:first-of-type {
+  stroke: var(--blue);
+  stroke-width: 7;
+  stroke-opacity: 1;
+}
+.networkCanvas text {
+  fill: var(--ink);
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.networkCanvas .bubble text,
+.networkCanvas .nodeName {
+  paint-order: stroke;
+  stroke-width: 6px;
+  stroke: var(--shade);
+  stroke-linejoin: round;
+}
+.bubble text {
+  font-size: 19px;
+}
+.graphNode .nodeName {
+  font-weight: 500;
+  font-size: 16px;
+}
+.networkCanvas line {
+  pointer-events: none;
+}
+.networkEdge {
+  stroke: var(--blue);
+  stroke-width: 2.5;
+  stroke-opacity: 0.56;
+}
+.mapLegend {
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--secondary);
+  margin-top: 10px;
+  gap: 6px 14px;
+}
+.graphMain > p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+.overlaps,
+.mapRoster,
+.knownPeople {
+  overflow: auto;
+  max-height: 45dvh;
+  scrollbar-width: thin;
+}
+.overlaps button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  text-align: left;
+  padding-block: 12px;
+}
+.overlaps b,
+.connectorRow small,
+.ego h3 small {
+  background: var(--well);
+  padding: 4px 8px;
+  border-radius: 7px;
+  color: var(--blue);
+}
+.mapRoster button,
+.connectorRow {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+}
+.ego .findConnection {
+  margin: 10px 0;
+}
+.findConnection .picker {
+  flex: 1;
+}
+.ego .pathCircles {
+  margin: 4px 0;
+}
+.knownPeople > div {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.edgeLabel {
+  font-size: 12px;
+  color: var(--blue);
+  background: var(--soft);
+  max-width: 40%;
+  text-align: left;
+}
+.ego .pairing {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.ego .pairing .directLink {
+  grid-column: 1/-1;
+}
+.ego .pairing .primary {
+  font-size: 12px;
+}
+.ego .personLink {
+  flex: 1;
+}
+.selectedConnection {
+  margin: 12px 0;
+}
+.cardPaths .ego > h3 {
+  padding: 0;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.heat0 {
+  --temp: #5495cf;
+}
+.heat1 {
+  --temp: #1baca3;
+}
+.heat2 {
+  --temp: #e59b29;
+}
+.heat3 {
+  --temp: #ea6352;
+}
+.app .warmth,
+.app .warmth > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--secondary);
+  font-weight: 500;
+  vertical-align: middle;
+}
+.app .warmth {
+  flex-wrap: wrap;
+}
+.app .warmth > span {
+  gap: 2px;
+}
+.warmth i {
+  height: 8px;
+  width: 7px;
+  border-radius: 2px;
+  margin: 0;
+  background: var(--line);
+}
+.warmth i.lit {
+  background: var(--temp);
+}
+.app .warmth small {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 0;
+}
+.heatScale {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px 12px 12px;
+}
+.heatScale button {
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--temp);
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 2px;
+}
+.heatScale button[aria-pressed="true"] {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.heatScale small {
+  font-size: 11px;
+}
+@media (max-width: 930px) {
+  .graphPage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .graphSide .knownPeople {
+    max-height: none;
+  }
+}
+@media (max-width: 740px) {
+  .app .hubNav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0 5px;
+  }
+  .app .hubNav button {
+    font-size: 12px;
+    min-height: 34px;
+  }
+  .graphHeading h2 {
+    font-size: 14px;
+  }
+  .graphHeading svg {
+    display: none;
+  }
+  .graphPage .graphMain {
+    padding: 10px;
+  }
+  .mapScene {
+    padding-top: 32px;
+  }
+  .mapTools {
+    right: 4px;
+    top: 3px;
+  }
+  .mapTools button {
+    min-height: 32px;
+  }
+  .mapLegend {
+    font-size: 11px;
+  }
+  .graphMain .networkCanvas {
+    font-size: 18px;
+  }
+  .heatScale small {
+    font-size: 10px;
+    white-space: normal;
+  }
+  .circleMember .warmth {
+    font-size: 10px;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .graphNode,
+  .bubble {
+    animation: appearGraph 0.28s ease-out;
+  }
+  .graphNode circle {
+    transition: stroke-width 0.16s;
+  }
+  @keyframes appearGraph {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+.graphNode circle:last-of-type {
+  stroke: none;
+}
+.mapScene .graphNode:focus-visible circle:first-of-type {
+  stroke-width: 10;
+}
+@media (max-width: 740px) {
+  .graphHeading .picker {
+    width: 49%;
+  }
+  .graphMain .graphFilters button {
+    min-height: 36px;
+  }
+  .graphMain .bubble text {
+    font-size: 21px;
+  }
+  .graphMain .nodeName {
+    font-size: 18px;
+  }
+  .cardPaths .ego .knownPeople {
+    max-height: 48dvh;
+  }
+}

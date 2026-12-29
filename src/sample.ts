@@ -66,18 +66,6 @@ export function sample() {
     text: "Caught up over coffee at Sightglass.",
     date: date(-6),
   });
-  change(db, "c", {
-    kind: "Reminder",
-    person: "0",
-    text: "Send the photography book recommendation",
-    date: date(2),
-  });
-  change(db, "d", {
-    kind: "Reminder",
-    person: "3",
-    text: "Plan lunch",
-    date: date(0),
-  });
   change(db, "0", {
     personalityChoices: "Thoughtful|Creative",
     channelChoices: "Email|Coffee",
@@ -123,25 +111,6 @@ export function sample() {
       date: date(-days),
       person: ["0", "6", "5", "8", "11"][i % 5],
       text: "Followed up on a recent project.",
-    }),
-  );
-  [-10, -7, -3, -1, 1, 4, 8].forEach((days, i) =>
-    change(db, "promise" + i, {
-      kind: "Reminder",
-      promise: "yes",
-      date: date(days),
-      person: String(i + 1),
-      done: i < 3 ? "yes" : "",
-      completed: i < 3 ? date(days) : "",
-      text: [
-        "Send portfolio feedback",
-        "Share the reading list",
-        "Confirm lunch plans",
-        "Introduce a printer",
-        "Send conference details",
-        "Review a proposal",
-        "Share a podcast",
-      ][i],
     }),
   );
   change(db, "3", {

@@ -886,3 +886,61 @@ textarea::placeholder {
     border-radius: 12px;
   }
 }
+.deleteBox {
+  margin: auto;
+  width: min(410px, 92vw);
+  max-height: 85dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 20px;
+  box-shadow: 0 12px 50px #06183245;
+}
+.deleteBox::backdrop {
+  background: #06183288;
+}
+.deleteBox p {
+  line-height: 1.55;
+  margin: 13px 0;
+}
+.deleteBox label {
+  background: var(--well);
+  padding: 12px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-transform: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+.deleteBox input {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--danger);
+}
+.deleteBox small {
+  font-weight: 400;
+  margin-top: 5px;
+}
+.deleteBox footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.deleteBox footer button {
+  min-height: 42px;
+  text-align: center;
+  justify-content: center;
+}
+.deleteBox footer button:last-child {
+  color: white;
+  background: #b42b3a;
+}

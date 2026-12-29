@@ -97,19 +97,11 @@ export function Plans({
           help,
           stage: "0",
         });
-        for (const g of guests)
-          change(db, id + "-0-" + g.id, {
-            kind: "Reminder",
-            person: g.id,
-            plan: id,
-            date: day,
-            text: meal ? type + " · " + topic : "Offer help · " + help,
-          });
       })
     ) {
       reset(meal);
       show(false);
-      notify("Plan and calendar reminders saved");
+      notify("Plan saved");
     }
   }
   async function advance(plan: Row, close = false) {
@@ -117,15 +109,8 @@ export function Plans({
       step = Number(plan.stage) + 1;
     const finish = close || !referral || step === 3;
     const attendees = plan.guests.split("|").filter((id) => byId.has(id));
-    if (close && !confirm("Cancel this plan and remove its open reminders?"))
-      return;
-    if (
-      !referral &&
-      !close &&
-      !confirm(
-        "Log this meal for all listed guests and schedule a thank-you for tomorrow?",
-      )
-    )
+    if (close && !confirm("Cancel this plan?")) return;
+    if (!referral && !close && !confirm("Log this meal for all listed guests?"))
       return;
     const next = step === 1 ? date(3) : date(1);
     if (
@@ -137,15 +122,6 @@ export function Plans({
             ? { closed: date(), outcome: close ? "Cancelled" : "Completed" }
             : { stage: String(step), date: next },
         );
-        for (const reminder of all.filter(
-          (e) => e.plan === plan.id && e.kind === "Reminder" && !e.done,
-        )) {
-          change(
-            db,
-            reminder.id,
-            close ? { deleted: "yes" } : { done: "yes", completed: date() },
-          );
-        }
         if (close) return;
         for (const person of attendees) {
           if (!referral)
@@ -155,19 +131,6 @@ export function Plans({
               text: plan.planType + " · " + plan.topic,
               date: plan.date,
             });
-          if (!referral || !finish)
-            change(db, plan.id + "-" + step + "-" + person, {
-              kind: "Reminder",
-              person,
-              plan: plan.id,
-              date: next,
-              text:
-                (referral
-                  ? stages[step]
-                  : "Thank them after " + plan.planType.toLowerCase()) +
-                " · " +
-                plan.topic,
-            });
         }
       })
     )
@@ -175,7 +138,7 @@ export function Plans({
         close
           ? "Plan cancelled"
           : !referral
-            ? "Meal logged · Thank-you reminders set"
+            ? "Meal logged"
             : finish
               ? "Referral follow-up complete"
               : "Next step added to calendar",
@@ -344,10 +307,7 @@ export function Plans({
                   onChange={(e) => schedule(e.target.value)}
                 />
               </label>
-              <small>
-                Private calendar reminders only. No invitations or messages are
-                sent.
-              </small>
+              <small>Private plan. No invitations or messages are sent. </small>
               <button
                 className="primary"
                 disabled={
@@ -376,7 +336,7 @@ export function Plans({
             <p>
               {history
                 ? "Completed and cancelled plans appear here."
-                : "Your next steps will also appear in Calendar."}
+                : "Create a referral or shared meal to get started."}
             </p>
           )}
           {plans.map((plan) => {
