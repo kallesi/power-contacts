@@ -36,7 +36,7 @@ The first secret upload may ask to create the Worker. Keep APP_ORIGIN in wrangle
 
 ## 3. Connect each device
 
-In [Power Contacts](https://kallesi.github.io/power-contacts/) select **Settings → Update app** and unlock. Under **Settings → Google connection settings**, keep your client ID, paste your own deployed HTTPS workers.dev URL and save. Choose **Sync now** and approve both permissions once. Look for **Automatic renewal enabled** after sync. Repeat on each device. Leave the Worker field blank to use short sessions.
+In [Power Contacts](https://kallesi.github.io/power-contacts/) select **Settings → Update app** and unlock. Under **Settings → Google connection settings**, keep your client ID, paste your own deployed HTTPS workers.dev URL and save. Choose **Sign in with Google** and approve both permissions once. Look for **Automatic renewal enabled** after sync. Repeat on each device. Leave the Worker field blank to use short sessions.
 
 The Worker exchanges a popup code for Google credentials. It returns a short-lived access token and an encrypted renewal ticket. The app encrypts both again with the vault key on that device. No Google client secret or raw refresh token reaches the PWA. Contacts and Drive requests still go directly to Google. A ticket is a bearer credential. Protect your device, origin, Worker and deployment access. Do not log request or response bodies.
 

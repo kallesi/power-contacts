@@ -503,3 +503,155 @@ select option {
   margin: 9px 0 0;
   line-height: 1.45;
 }
+.bar .settingsTab {
+  position: relative;
+}
+.bar .settingsTab i,
+.authBadge i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.bar .settingsTab i {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 6px);
+  color: var(--muted);
+  box-shadow: 0 0 0 2px var(--shade);
+}
+.bar .settingsTab i.connected {
+  color: light-dark(#098458, #42da9a);
+}
+.preferences fieldset {
+  gap: 16px;
+}
+.preferences fieldset > div {
+  min-width: 0;
+}
+.preferences header {
+  padding-block: 14px;
+}
+.preferences .googleBox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 13px 14px 6px;
+  border-radius: 10px;
+  background: var(--shade);
+  border: 1px solid var(--line);
+}
+.connectionTitle,
+.connectionActions,
+.prefActions,
+.authBadge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.connectionTitle {
+  margin-bottom: 3px;
+  font-size: 15px;
+}
+.connectionTitle svg {
+  color: var(--blue);
+  width: 19px;
+  height: 19px;
+}
+.authBadge {
+  margin-left: auto;
+  gap: 6px;
+  background: var(--well);
+  color: var(--secondary);
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 9px;
+}
+.authBadge.connected {
+  color: light-dark(#086242, #74e7bc);
+  background: light-dark(#d7f6e8, #143e37);
+}
+.userEmail {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.preferences p,
+.preferences small {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.preferences p.danger {
+  color: var(--danger);
+}
+.connectionActions {
+  margin-top: 7px;
+  flex-wrap: wrap;
+}
+.connectionActions:empty {
+  display: none;
+}
+.connectionActions button,
+.prefActions button {
+  justify-content: center;
+  text-align: center;
+  min-height: 36px;
+  font-size: 13px;
+}
+.connectionActions .primary {
+  flex: 1;
+}
+.connectionActions button:not(.primary),
+.prefActions button {
+  border: 1px solid var(--input);
+  background: var(--surface);
+  color: var(--secondary);
+}
+.googleBox .link {
+  justify-self: start;
+  padding: 0;
+  min-height: 30px;
+  font-size: 13px;
+}
+.prefGroup {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+}
+.prefGroup + .prefGroup {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.prefGroup h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.prefGroup small {
+  display: block;
+  margin: 4px 0 0 25px;
+}
+.prefActions {
+  flex-wrap: wrap;
+}
+.prefActions button {
+  flex: 1 1 auto;
+}
+.prefGroup summary {
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--secondary);
+  padding: 5px 0;
+}
+.prefGroup details button {
+  margin-top: 6px;
+}
+@media (max-width: 360px) {
+  .prefActions button {
+    flex-basis: 100%;
+  }
+}

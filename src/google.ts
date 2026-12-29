@@ -26,6 +26,14 @@ export const online = () =>
   session.client === configured() &&
   (session.worker || "") === workerUrl() &&
   (session.expires > Date.now() || !!session.ticket);
+export function currentAccount() {
+  if (!online() || !session) return;
+  return {
+    email: session.email,
+    renews: !!session.ticket,
+    expires: session.expires,
+  };
+}
 let renewing: Promise<Session> | undefined;
 async function active() {
   const current = session;
@@ -166,7 +174,7 @@ async function request(
         return request(url, init, false);
       }
       await disconnect();
-      throw Error("Choose Sync now to reconnect Google.");
+      throw Error("Choose Sign in with Google to reconnect Google.");
     }
     if (r.status === 409 || r.status === 412)
       throw Error(

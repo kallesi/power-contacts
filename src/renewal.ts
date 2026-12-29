@@ -39,7 +39,7 @@ export async function exchange(
   const result = await r.json();
   if (result.error === "reconnect")
     throw new Reconnect(
-      "Google authorization expired or was revoked. Choose Sync now to reconnect.",
+      "Google authorization expired or was revoked. Choose Sign in with Google to reconnect.",
     );
   if (!r.ok)
     throw Error(

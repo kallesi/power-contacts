@@ -42,6 +42,7 @@ import {
   RefreshCw,
   Layers,
   CloudOff,
+  LogOut,
   Download,
   BookUser,
 } from "lucide-react";
@@ -54,6 +55,7 @@ import {
   loadGoogle,
   configured,
   online,
+  currentAccount,
 } from "./google";
 import {
   packet,
@@ -241,6 +243,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     promptStart(initial);
     if (busy && s) return;
     fail("");
+    if (s) tell("");
     dialog(s);
     setEntry({});
   }
@@ -495,9 +498,27 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       }
     } else fail("Enter some text.");
   }
+  const account = demo || locked ? undefined : currentAccount();
+  const authText = account ? "Signed in" : "Signed out";
+  const [, tick] = useState(0);
+  const expiry = account && !account.renews ? account.expires : 0;
+  useEffect(() => {
+    if (!expiry) return;
+    const timer = setTimeout(
+      () => tick((x) => x + 1),
+      Math.max(0, expiry - Date.now() + 1),
+    );
+    return () => clearTimeout(timer);
+  }, [expiry]);
   const settings = (
-    <button title="Settings" onClick={() => popup("Settings")}>
+    <button
+      className="settingsTab"
+      aria-label={demo ? "Settings" : "Settings · Google " + authText}
+      title="Settings"
+      onClick={() => popup("Settings")}
+    >
       <Settings />
+      {!demo && <i aria-hidden className={account ? "connected" : ""} />}
       Settings
     </button>
   );
@@ -579,7 +600,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       </small>
     </div>
   );
-  const signOut = !demo && (localStorage.pcAccount || online()) && (
+  const signOut = !!account && (
     <button
       type="button"
       onClick={async () => {
@@ -596,7 +617,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         }
       }}
     >
-      Sign out of Google on this device
+      <LogOut /> Sign out
     </button>
   );
   const setup = (
@@ -734,12 +755,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
             </>
           ) : (
             <button onClick={() => popup("Settings")}>
-              {online() ? <Cloud /> : <CloudOff />}
-              {online()
-                ? "Google connected"
-                : localStorage.pcAccount
-                  ? "Google linked"
-                  : "Local vault"}
+              {account ? <Cloud /> : <CloudOff />}
+              Google · {authText}
             </button>
           )}
           {settings}
@@ -941,7 +958,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   </button>
                   {!demo && (
                     <button className="link" onClick={() => popup("Settings")}>
-                      Connect Google
+                      {account ? "Google settings" : "Connect Google"}
                     </button>
                   )}
                 </div>
@@ -1288,7 +1305,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         >
           <form
             aria-busy={busy}
-            className={modal === "Relationship profile" ? "profileForm" : ""}
+            className={
+              modal === "Relationship profile"
+                ? "profileForm"
+                : modal === "Settings"
+                  ? "preferences"
+                  : ""
+            }
             key={modal}
             onSubmit={submit}
             role="dialog"
@@ -1318,35 +1341,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
               </>
             ) : (
               <fieldset disabled={busy}>
-                {modal === "Settings" && (
-                  <>
-                    <Appearance />
-                    <button
-                      className="outline"
-                      type="button"
-                      onClick={async () => {
-                        wait(true);
-                        status("Checking GitHub Pages…");
-                        try {
-                          status(await updateApp());
-                        } catch {
-                          status(
-                            "Couldn’t update. Check your connection and retry.",
-                          );
-                        } finally {
-                          wait(false);
-                        }
-                      }}
-                    >
-                      <RefreshCw />
-                      Update app
-                    </button>
-                    <p role="status">
-                      {updateStatus ||
-                        "Updates reload the app and keep your device unlock preference."}
-                    </p>
-                  </>
-                )}
                 {demo &&
                   ![
                     "Settings",
@@ -1452,118 +1446,187 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   </>
                 ) : modal === "Settings" ? (
                   <>
-                    {demo ? (
-                      <>
-                        <p>
-                          Demo changes last until you reload. Start with a
-                          clean, private vault.
-                        </p>
-                        <button
-                          className="primary"
-                          type="button"
-                          onClick={() => popup("Get started")}
-                        >
-                          Get started
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <p>
-                          {online()
-                            ? workerUrl()
-                              ? "Google connected · Automatic renewal enabled"
-                              : "Connected to Google Contacts and Drive"
-                            : localStorage.pcAccount
-                              ? "Google signed out on this device. Sync now to reconnect your linked account."
-                              : "Saved on this device. Connect Google to sync."}
-                        </p>
-                        {localStorage.pcSynced && (
-                          <p>
-                            Last sync ·{" "}
-                            {new Date(localStorage.pcSynced).toLocaleString()}
-                          </p>
+                    <div className="googleBox">
+                      <div className="connectionTitle" role="status">
+                        {account ? <Cloud /> : <CloudOff />}
+                        <strong>{demo ? "Demo workspace" : "Google"}</strong>
+                        {!demo && (
+                          <span
+                            className={
+                              "authBadge " + (account ? "connected" : "")
+                            }
+                          >
+                            <i />
+                            {authText}
+                          </span>
                         )}
-                        {localStorage.pcDirty && (
-                          <p>Local changes waiting to sync</p>
-                        )}
-                        {localStorage.pcFailure && (
-                          <p>{localStorage.pcFailure}</p>
-                        )}
-                        {client && (
-                          <>
-                            <button
-                              className="primary"
-                              type="button"
-                              onClick={() => perform("connect")}
-                            >
-                              <Cloud />
-                              {localStorage.pcAccount
-                                ? "Sync now"
-                                : "Connect Google"}
-                            </button>
+                      </div>
+                      {demo ? (
+                        <p>Demo edits disappear on reload.</p>
+                      ) : (
+                        <>
+                          {account ? (
+                            <>
+                              <strong className="userEmail">
+                                {account.email}
+                              </strong>
+                              <p>
+                                {account.renews
+                                  ? "Automatic renewal enabled"
+                                  : "Sign in again when access expires"}
+                              </p>
+                            </>
+                          ) : (
                             <p>
-                              One connection for Google Contacts and encrypted
-                              Drive storage. Sync refreshes contacts. Save to
-                              Google sends only the fields you review.
+                              {localStorage.pcAccount
+                                ? "Sign in again to sync Contacts and Drive."
+                                : "Saved on this device. Connect to sync Contacts and Drive."}
                             </p>
-                          </>
-                        )}
-                        {signOut}
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const a = document.createElement("a");
-                            a.href = URL.createObjectURL(
-                              new Blob([JSON.stringify(await packet())]),
-                            );
-                            a.download = "power-contacts-" + date() + ".json";
-                            a.click();
-                            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-                          }}
-                        >
-                          <Download />
-                          Encrypted backup
-                        </button>
+                          )}
+                          {localStorage.pcSynced && (
+                            <p>
+                              Last sync ·{" "}
+                              {new Date(localStorage.pcSynced).toLocaleString(
+                                undefined,
+                                { dateStyle: "medium", timeStyle: "short" },
+                              )}
+                            </p>
+                          )}
+                          {localStorage.pcDirty && localStorage.pcAccount && (
+                            <p>Local changes waiting to sync</p>
+                          )}
+                          {localStorage.pcFailure && (
+                            <p className="danger">{localStorage.pcFailure}</p>
+                          )}
+                        </>
+                      )}
+                      <div className="connectionActions">
+                        {demo ? (
+                          <button
+                            className="primary"
+                            type="button"
+                            onClick={() => popup("Get started")}
+                          >
+                            Get started
+                          </button>
+                        ) : client ? (
+                          <button
+                            className="primary"
+                            type="button"
+                            onClick={() => perform("connect")}
+                          >
+                            {account ? <RefreshCw /> : <Cloud />}
+                            {account ? "Sync now" : "Sign in with Google"}
+                          </button>
+                        ) : null}
+                        {account && signOut}
+                      </div>
+                      {setup}
+                    </div>
+                    <div className="prefGroup">
+                      <Appearance />
+                    </div>
+                    {!demo && (
+                      <div className="prefGroup">
+                        <h3>Vault &amp; security</h3>
                         {trustOption}
+                        <div className="prefActions">
+                          {" "}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const a = document.createElement("a");
+                              a.href = URL.createObjectURL(
+                                new Blob([JSON.stringify(await packet())]),
+                              );
+                              a.download = "power-contacts-" + date() + ".json";
+                              a.click();
+                              setTimeout(
+                                () => URL.revokeObjectURL(a.href),
+                                5000,
+                              );
+                            }}
+                          >
+                            <Download />
+                            Encrypted backup
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await trustDevice(false);
+                                location.reload();
+                              } catch {
+                                fail(
+                                  "Could not clear the device key. Vault is still unlocked.",
+                                );
+                              }
+                            }}
+                          >
+                            <Lock />
+                            Lock vault
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <div className="prefGroup">
+                      <h3>Application</h3>
+                      <div className="prefActions">
+                        {" "}
                         <button
+                          className="outline"
                           type="button"
                           onClick={async () => {
+                            wait(true);
+                            status("Checking GitHub Pages…");
                             try {
-                              await trustDevice(false);
-                              location.reload();
+                              status(await updateApp());
                             } catch {
-                              fail(
-                                "Could not clear the device key. Vault is still unlocked.",
+                              status(
+                                "Couldn’t update. Check your connection and retry.",
                               );
+                            } finally {
+                              wait(false);
                             }
                           }}
                         >
-                          <Lock />
-                          Lock vault
+                          <RefreshCw />
+                          Update app
                         </button>
-                        <button
-                          type="button"
-                          className="danger"
-                          onClick={async () => {
-                            if (
-                              confirm(
-                                "Remove the encrypted vault from this device? Unsynced changes will be lost. Save a backup first. Google Drive is unaffected.",
-                              ) &&
-                              prompt("Type REMOVE to confirm") === "REMOVE"
-                            )
-                              await forget();
-                          }}
-                        >
-                          Remove from this device
-                        </button>
-                      </>
-                    )}
-                    {setup}
-                    <h3>Install this app</h3>
-                    <p>
-                      On iPhone, use Safari’s Share → Add to Home Screen. In
-                      Chrome, choose Install from the browser menu.
-                    </p>
+                      </div>
+                      {updateStatus && <p role="status">{updateStatus}</p>}
+                      <details>
+                        <summary>Install this app</summary>
+                        <p>
+                          On iPhone, use Safari’s Share → Add to Home Screen. In
+                          Chrome, choose Install from the browser menu.
+                        </p>
+                      </details>
+                      {!demo && (
+                        <details>
+                          <summary>Remove local data</summary>
+                          <p>
+                            Removes the vault from this device only. Back up
+                            unsynced changes first.
+                          </p>{" "}
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={async () => {
+                              if (
+                                confirm(
+                                  "Remove the encrypted vault from this device? Unsynced changes will be lost. Save a backup first. Google Drive is unaffected.",
+                                ) &&
+                                prompt("Type REMOVE to confirm") === "REMOVE"
+                              )
+                                await forget();
+                            }}
+                          >
+                            Remove from this device
+                          </button>
+                        </details>
+                      )}
+                    </div>
                   </>
                 ) : modal === "Lists" ? (
                   <>
