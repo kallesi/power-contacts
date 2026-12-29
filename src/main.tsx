@@ -1,0 +1,1136 @@
+import { useEffect, useState, useRef, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Users,
+  Star,
+  Search,
+  Plus,
+  Settings,
+  Bell,
+  Clock3,
+  ArrowLeft,
+  Mail,
+  Phone,
+  MapPin,
+  Pencil,
+  Copy,
+  MessageCircle,
+  Cloud,
+  Lock,
+  Link2,
+  X,
+  Check,
+  Trash2,
+  ChevronRight,
+  RefreshCw,
+  Layers,
+  CloudOff,
+  Download,
+  BookUser,
+} from "lucide-react";
+import { sample, date } from "./sample";
+import { change, rows, type DB, type Row, type Packet } from "./data";
+import { loadGoogle, configured, online } from "./google";
+import { packet, save, unlock, sync, forget } from "./vault";
+import "./style.css";
+
+const filters = ["All contacts", "Favorites", "Reminders", "Reconnect"];
+const icons = [Users, Star, Bell, Clock3];
+const colors = [
+  "#8c6aec",
+  "#fe9060",
+  "#26b791",
+  "#4095ed",
+  "#ea7095",
+  "#687beb",
+];
+const fields = [
+  "name",
+  "role",
+  "company",
+  "phone",
+  "email",
+  "city",
+  "circles",
+  "LinkedIn",
+];
+const circles = (r: Row) =>
+  r.circles
+    ?.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean) || [];
+const format = (s: string) =>
+  new Date(s + "T12:00").toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+function Avatar({ r }: { r: Row }) {
+  const c = colors[(r.name.charCodeAt(0) + r.name.length + 2) % 6];
+  return (
+    <div
+      className="avatar"
+      style={{ background: "linear-gradient(155deg," + c + "b0," + c + ")" }}
+    >
+      {r.name
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((s) => s[0])
+        .slice(0, 2)
+        .join("")}
+    </div>
+  );
+}
+function App({ stored }: { stored?: Packet }) {
+  const [demo, setDemo] = useState(!stored),
+    [db, setDB] = useState<DB>(() => (stored ? {} : sample())),
+    [id, pick] = useState("0"),
+    [detail, show] = useState(false),
+    [filter, filterBy] = useState(filters[0]),
+    [q, search] = useState(""),
+    [modal, dialog] = useState(stored ? "Unlock" : ""),
+    [error, fail] = useState(""),
+    [busy, wait] = useState(false),
+    [toast, tell] = useState(""),
+    [client, setClient] = useState(configured()),
+    [tab, setTab] = useState("Overview"),
+    [limit, more] = useState(80),
+    [entry, setEntry] = useState<Row>({});
+  const main = useRef<HTMLElement>(null);
+  const touch = useRef<number | null>(null);
+  const all = rows(db),
+    people = all
+      .filter((r) => r.kind === "person")
+      .sort((a, b) => a.name.localeCompare(b.name));
+  const groups = [...new Set(people.flatMap(circles))].sort();
+  const events = all
+    .filter((r) => r.kind !== "person")
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const due = events.filter((r) => r.kind === "Reminder" && !r.done).reverse();
+  const active = new Set(
+    events
+      .filter(
+        (e) => !["Note", "Reminder"].includes(e.kind) && e.date >= date(-90),
+      )
+      .map((e) => e.person),
+  );
+  const pending = new Set(due.map((e) => e.person));
+  const list = people.filter(
+    (r) =>
+      (filter === filters[0] ||
+        (filter === filters[1] && r.star) ||
+        (filter === filters[2] && pending.has(r.id)) ||
+        (filter === filters[3] && !active.has(r.id)) ||
+        (filter.startsWith("● ") && circles(r).includes(filter.slice(2)))) &&
+      q
+        .toLowerCase()
+        .trim()
+        .split(/\s+/)
+        .every((t) => fields.some((f) => r[f]?.toLowerCase().includes(t))),
+  );
+  if (filter === filters[2])
+    list.sort(
+      (a, b) =>
+        due.findIndex((e) => e.person === a.id) -
+        due.findIndex((e) => e.person === b.id),
+    );
+  const person = list.find((r) => r.id === id) || list[0];
+  const historyRows = events.filter((e) => e.person === person?.id);
+  const locked = modal === "Unlock";
+  function popup(s: string) {
+    if (busy && s) return;
+    fail("");
+    dialog(s);
+    setEntry({});
+  }
+  function select(s: string) {
+    pick(s);
+    setTab("Overview");
+    main.current?.scrollTo(0, 0);
+  }
+  function view(s: string) {
+    filterBy(s);
+    search("");
+    select("");
+    show(false);
+    more(80);
+    popup("");
+  }
+  function visit(s: string) {
+    select(s);
+    show(true);
+    if (matchMedia("(max-width:740px)").matches && !history.state?.detail)
+      history.pushState({ detail: true }, "");
+  }
+  useEffect(() => {
+    const back = () => show(false);
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  useEffect(() => {
+    if (
+      modal === "Settings" ||
+      modal === "Get started" ||
+      modal === "Google setup"
+    )
+      loadGoogle();
+  }, [modal]);
+  useEffect(() => {
+    const t = setTimeout(() => tell(""), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
+  useEffect(() => {
+    if (busy || demo || modal || !online() || !localStorage.pcAccount) return;
+    const run = () => {
+      if (
+        document.visibilityState === "visible" &&
+        navigator.onLine &&
+        online()
+      )
+        void perform("auto");
+    };
+    const timer = setTimeout(
+      run,
+      localStorage.pcDirty && !localStorage.pcFailure ? 4000 : 180000,
+    );
+    window.addEventListener("online", run);
+    document.addEventListener("visibilitychange", run);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", run);
+      document.removeEventListener("visibilitychange", run);
+    };
+  }, [db, modal, busy, demo]);
+  async function perform(action: string, pass = "", changes?: DB) {
+    if (busy) return;
+    wait(true);
+    fail("");
+    try {
+      let next = changes || structuredClone(db);
+      if (action === "unlock") next = await unlock(pass, stored);
+      else if (action === "local") {
+        next = await unlock(pass);
+        await save(next);
+      } else if (action === "edit") {
+        if (!demo) {
+          await save(next);
+          localStorage.pcDirty = "1";
+          delete localStorage.pcFailure;
+        }
+      } else {
+        next = await sync(next, pass, action);
+        delete localStorage.pcDirty;
+        delete localStorage.pcFailure;
+        if (action !== "auto" || modal)
+          tell(
+            action === "import" ? "Google contacts refreshed" : "Drive synced",
+          );
+      }
+      setDB(next);
+      if (action !== "edit" && demo) {
+        setDemo(false);
+        view(filters[0]);
+        navigator.storage?.persist?.().catch(() => {});
+      }
+      if (action !== "auto") popup("");
+      return true;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not save changes";
+      if (action === "auto") {
+        tell(message);
+        localStorage.pcFailure = message;
+        if (modal) fail(message);
+      } else if (modal) fail(message);
+      else tell(message);
+      return false;
+    } finally {
+      wait(false);
+    }
+  }
+  async function edit(key: string, data: Row) {
+    const next = structuredClone(db);
+    change(next, key, data);
+    return perform("edit", "", next);
+  }
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget),
+      v = Object.fromEntries(form) as Row;
+    for (const k of Object.keys(v))
+      if (!k.startsWith("pass")) v[k] = v[k].trim();
+    if (modal === "Settings" || modal === "Circles") return;
+    const action =
+      (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "";
+    if (modal === "Google setup") {
+      localStorage.pcClient = v.client;
+      setClient(v.client);
+      popup(demo ? "Get started" : "Settings");
+      return;
+    }
+    if (locked || modal === "Get started") {
+      if (v.pass.length < 12) return fail("Use at least 12 characters.");
+      if (!locked && !["restore", "local", "create"].includes(action))
+        return fail("Choose a storage option.");
+      if (!locked && action !== "restore" && v.pass !== v.pass2)
+        return fail("Passphrases must match.");
+      return void perform(locked ? "unlock" : action, v.pass);
+    }
+    if (modal === "Edit contact" || modal === "New contact") {
+      if (!v.name) return fail("Enter a name.");
+      if (
+        v.LinkedIn &&
+        !/^https:\/\/([a-z]+\.)?linkedin\.com\/in\/[^\s]+$/i.test(v.LinkedIn)
+      )
+        return fail("Use a full https://www.linkedin.com/in/ profile link.");
+      const key = modal === "New contact" ? crypto.randomUUID() : person.id;
+      if (await edit(key, { ...v, kind: "person" })) {
+        view(filters[0]);
+        visit(key);
+      }
+    } else if (v.text)
+      await edit(entry.id || crypto.randomUUID(), {
+        ...v,
+        person: person.id,
+        kind: v.kind || modal,
+      });
+    else fail("Enter some text.");
+  }
+  const settings = (
+    <button onClick={() => popup("Settings")}>
+      <Settings />
+      Settings
+    </button>
+  );
+  function nav(i: number) {
+    const Icon = icons[i];
+    return (
+      <button
+        key={i}
+        className={filters[i] === filter ? "on" : ""}
+        onClick={() => view(filters[i])}
+      >
+        <Icon />
+        {i === 0 ? (
+          <>
+            <span className="desk">All contacts</span>
+            <span className="mobile">Contacts</span>
+          </>
+        ) : (
+          filters[i]
+        )}
+        {i === 2 && !!due.length && (
+          <small className="count desk">{due.length}</small>
+        )}
+      </button>
+    );
+  }
+  const start = (
+    <button className="primary" onClick={() => popup("Get started")}>
+      Get started
+      <ChevronRight />
+    </button>
+  );
+  const circleButtons = groups.map((c, i) => (
+    <button
+      type="button"
+      key={c}
+      className={filter === "● " + c ? "on" : ""}
+      onClick={() => view("● " + c)}
+    >
+      <i style={{ background: colors[i % 6] }} />
+      {c}
+    </button>
+  ));
+  const setup = (
+    <button
+      type="button"
+      className="link"
+      onClick={() => popup("Google setup")}
+    >
+      {client ? "Change Google client ID" : "Set up Google OAuth"}
+    </button>
+  );
+  const r = person;
+  const reminder = due.find((e) => e.person === r?.id);
+  const info = r
+    ? ([
+        [Phone, "Phone", r.phone],
+        [Mail, "Email", r.email],
+        [MapPin, "Location", r.city],
+        [Link2, "LinkedIn", r.LinkedIn],
+      ] as const)
+    : [];
+  const isContact = modal === "New contact" || modal === "Edit contact";
+  const log = (e: Row) => (
+    <article key={e.id}>
+      <button
+        className="log"
+        onClick={() => {
+          popup(e.kind);
+          setEntry(e);
+        }}
+      >
+        <strong>
+          {e.kind} · {format(e.date)} {e.done ? " · Done" : ""}
+        </strong>
+        {e.text}
+      </button>
+      {e.kind === "Reminder" && (
+        <button
+          title={e.done ? "Reopen" : "Complete"}
+          onClick={() => edit(e.id, { done: e.done ? "" : "yes" })}
+        >
+          {e.done ? <RefreshCw /> : <Check />}
+        </button>
+      )}
+    </article>
+  );
+  return (
+    <div
+      className={"app " + (detail && r ? "opened" : "")}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          if (!locked) popup("");
+          if (!modal) show(false);
+        }
+      }}
+    >
+      <nav inert={!!modal}>
+        <h2>
+          <img src="./192.png" />
+          Power Contacts
+        </h2>
+        {filters.map((_, i) => nav(i))}
+        <h5>Circles</h5>
+        {circleButtons}
+        {!groups.length && <p>Add a circle when editing a contact.</p>}
+        <footer>
+          {settings}
+          {demo ? (
+            <div className="demo">
+              <b>Demo workspace</b>
+              <p>Explore with sample data. Changes here are temporary.</p>
+              {start}
+            </div>
+          ) : (
+            <button onClick={() => popup("Settings")}>
+              {online() ? <Cloud /> : <CloudOff />}
+              {online() ? "Drive connected" : "Local vault"}
+            </button>
+          )}
+        </footer>
+      </nav>
+      <section inert={!!modal} className="directory">
+        <header>
+          <h1>
+            {filter === filters[0] ? "Contacts" : filter.replace(/^● /, "")}{" "}
+            <small>{list.length}</small>
+          </h1>
+          <button
+            className="round"
+            title="New contact"
+            onClick={() => popup("New contact")}
+          >
+            <Plus />
+          </button>
+        </header>
+        <div className="search">
+          <Search />
+          <input
+            placeholder="Search contacts"
+            value={q}
+            onChange={(e) => {
+              search(e.target.value);
+              more(80);
+            }}
+          />
+          {q && (
+            <button title="Clear" onClick={() => search("")}>
+              <X />
+            </button>
+          )}
+        </div>
+        {demo && <div className="mobile preview">Demo workspace{start}</div>}
+        {filter === filters[3] && <p>No logged conversation in 90 days</p>}
+        <div className="scroll" key={filter + q}>
+          {list.slice(0, limit).map((p, i) => {
+            const letter = p.name[0].toUpperCase();
+            return (
+              <div key={p.id}>
+                {filter !== filters[2] &&
+                  list[i - 1]?.name[0].toUpperCase() !== letter && (
+                    <h5>{letter}</h5>
+                  )}
+                <button
+                  className={"person " + (p.id === r?.id ? "selected" : "")}
+                  onClick={() => visit(p.id)}
+                >
+                  <Avatar r={p} />
+                  <div>
+                    <b>{p.name}</b>
+                    <small>
+                      {filter === filters[2]
+                        ? due.find((e) => e.person === p.id)?.date
+                        : [p.role, p.company].filter(Boolean).join(" · ") ||
+                          p.email ||
+                          p.phone}
+                    </small>
+                  </div>
+                  {p.star && <Star className="gold" />}
+                </button>
+              </div>
+            );
+          })}
+          {list.length > limit && (
+            <button onClick={() => more(limit + 80)}>Show more</button>
+          )}
+          {!list.length && (
+            <div className="empty">
+              <BookUser />
+              <b>{q ? "No matches" : "No contacts here"}</b>
+              <button
+                className="link"
+                onClick={() =>
+                  people.length ? view(filters[0]) : popup("New contact")
+                }
+              >
+                {people.length ? "View all contacts" : "Add a contact"}
+              </button>
+              {!demo && (
+                <button className="link" onClick={() => popup("Settings")}>
+                  Google import
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="mobile bar">
+          {nav(0)}
+          {nav(1)}
+          <button onClick={() => popup("Circles")}>
+            <Layers />
+            Circles
+          </button>
+          {nav(2)}
+          {settings}
+        </div>
+      </section>
+      <main
+        inert={!!modal}
+        ref={main}
+        onTouchStart={(e) => {
+          touch.current = e.touches[0].clientX;
+        }}
+        onTouchEnd={(e) => {
+          if (
+            detail &&
+            touch.current !== null &&
+            touch.current < 55 &&
+            e.changedTouches[0].clientX - touch.current > 85
+          ) {
+            if (history.state?.detail) history.back();
+            else show(false);
+          }
+          touch.current = null;
+        }}
+      >
+        {r ? (
+          <div key={r.id} className="profile">
+            <div className="cover">
+              <button
+                className="mobile"
+                title="Back"
+                onClick={() =>
+                  history.state?.detail ? history.back() : show(false)
+                }
+              >
+                <ArrowLeft />
+              </button>
+              <div />
+              <button
+                title="Favorite"
+                onClick={() => edit(r.id, { star: r.star ? "" : "yes" })}
+              >
+                <Star className={r.star ? "gold" : ""} />
+              </button>
+              <button onClick={() => popup("Edit contact")}>
+                <Pencil />
+                Edit
+              </button>
+            </div>
+            <div className="identity">
+              <Avatar r={r} />
+              <h1>{r.name}</h1>
+              <p>{[r.role, r.company].filter(Boolean).join(" at ")}</p>
+              <div className="chips">
+                {circles(r).map((c) => (
+                  <button key={c} onClick={() => view("● " + c)}>
+                    <i style={{ background: colors[groups.indexOf(c) % 6] }} />
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <div className="actions">
+                {r.phone && (
+                  <a href={"tel:" + r.phone}>
+                    <Phone />
+                    Call
+                  </a>
+                )}
+                {r.phone && (
+                  <a href={"sms:" + r.phone}>
+                    <MessageCircle />
+                    Message
+                  </a>
+                )}
+                {r.email && (
+                  <a href={"mailto:" + r.email}>
+                    <Mail />
+                    Email
+                  </a>
+                )}
+                <button onClick={() => popup("Reminder")}>
+                  <Bell />
+                  Remind
+                </button>
+              </div>
+            </div>
+            <div className="tabs">
+              {["Overview", "Activity", "Notes"].map((t) => (
+                <button
+                  key={t}
+                  className={t === tab ? "active" : ""}
+                  onClick={() => setTab(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <div className="cards">
+              {tab === "Overview" && (
+                <>
+                  <h3>Contact details</h3>
+                  <section>
+                    {info.map(
+                      ([Icon, label, value]) =>
+                        value && (
+                          <div className="info" key={label}>
+                            <Icon />
+                            <div>
+                              <small>{label}</small>
+                              {label === "LinkedIn" ? (
+                                <a
+                                  href={value}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  View profile
+                                </a>
+                              ) : (
+                                value
+                              )}
+                            </div>
+                            <button
+                              title={"Copy " + label}
+                              onClick={() =>
+                                navigator.clipboard.writeText(value).then(
+                                  () => tell("Copied"),
+                                  () => tell("Clipboard unavailable"),
+                                )
+                              }
+                            >
+                              <Copy />
+                            </button>
+                          </div>
+                        ),
+                    )}
+                    {!info.some((a) => a[2]) && (
+                      <button
+                        className="link"
+                        onClick={() => popup("Edit contact")}
+                      >
+                        Add details
+                      </button>
+                    )}
+                  </section>
+                  {reminder && (
+                    <>
+                      <h3>Next reminder</h3>
+                      <section>{log(reminder)}</section>
+                    </>
+                  )}
+                </>
+              )}
+              {tab !== "Activity" && (
+                <>
+                  <h3>
+                    Notes
+                    <button className="link" onClick={() => popup("Note")}>
+                      <Plus />
+                      Add note
+                    </button>
+                  </h3>
+                  <section>
+                    {historyRows.filter((e) => e.kind === "Note").map(log)}
+                    {!historyRows.some((e) => e.kind === "Note") && (
+                      <p>No notes yet</p>
+                    )}
+                  </section>
+                </>
+              )}
+              {tab === "Activity" && (
+                <>
+                  <h3>
+                    Activity
+                    <button
+                      className="link"
+                      onClick={() => popup("Interaction")}
+                    >
+                      <Plus />
+                      Log interaction
+                    </button>
+                  </h3>
+                  <section>
+                    {historyRows.filter((e) => e.kind !== "Note").map(log)}
+                    {!historyRows.some((e) => e.kind !== "Note") && (
+                      <p>No activity yet</p>
+                    )}
+                  </section>
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="empty">
+            <Users />
+            Select a contact to see their details.
+          </div>
+        )}
+      </main>
+      {modal && (
+        <div
+          className="shade"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !locked && !busy) popup("");
+          }}
+        >
+          <form key={modal} onSubmit={submit} role="dialog" aria-label={modal}>
+            <header>
+              <h2>{locked ? "Unlock Power Contacts" : modal}</h2>
+              {!locked && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  title="Close"
+                  onClick={() => popup("")}
+                >
+                  <X />
+                </button>
+              )}
+            </header>
+            <fieldset disabled={busy}>
+              {demo &&
+                ![
+                  "Settings",
+                  "Google setup",
+                  "Get started",
+                  "Circles",
+                ].includes(modal) && (
+                  <p>Demo only · Changes disappear on reload.</p>
+                )}
+              {modal === "Settings" ? (
+                <>
+                  {demo ? (
+                    <>
+                      <p>
+                        Demo changes last until you reload. Start with a clean,
+                        private vault.
+                      </p>
+                      <button
+                        className="primary"
+                        type="button"
+                        onClick={() => popup("Get started")}
+                      >
+                        Get started
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p>
+                        {online()
+                          ? "Connected to Google Drive"
+                          : "Saved on this device. Reconnect for sync."}
+                      </p>
+                      {localStorage.pcSynced && (
+                        <p>
+                          Last sync ·{" "}
+                          {new Date(localStorage.pcSynced).toLocaleString()}
+                        </p>
+                      )}
+                      {localStorage.pcDirty && (
+                        <p>Local changes waiting to sync</p>
+                      )}
+                      {localStorage.pcFailure && (
+                        <p>{localStorage.pcFailure}</p>
+                      )}
+                      {client && (
+                        <>
+                          <button
+                            className="primary"
+                            type="button"
+                            onClick={() =>
+                              perform(
+                                online() && localStorage.pcAccount
+                                  ? "auto"
+                                  : "connect",
+                              )
+                            }
+                          >
+                            <Cloud />
+                            {online() && localStorage.pcAccount
+                              ? "Sync now"
+                              : "Connect Google Drive"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => perform("import")}
+                          >
+                            <RefreshCw />
+                            Import Google Contacts
+                          </button>
+                          <p>
+                            Read-only. Reimport refreshes primary details on
+                            linked contacts. Google notes are always skipped.
+                          </p>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const a = document.createElement("a");
+                          a.href = URL.createObjectURL(
+                            new Blob([JSON.stringify(await packet())]),
+                          );
+                          a.download = "power-contacts-" + date() + ".json";
+                          a.click();
+                          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                        }}
+                      >
+                        <Download />
+                        Encrypted backup
+                      </button>
+                      <button type="button" onClick={() => location.reload()}>
+                        <Lock />
+                        Lock vault
+                      </button>
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={async () => {
+                          if (
+                            confirm(
+                              "Remove the encrypted vault from this device? Unsynced changes will be lost. Save a backup first. Google Drive is unaffected.",
+                            ) &&
+                            prompt("Type REMOVE to confirm") === "REMOVE"
+                          )
+                            await forget();
+                        }}
+                      >
+                        Remove from this device
+                      </button>
+                    </>
+                  )}
+                  {setup}
+                  <h3>Install this app</h3>
+                  <p>
+                    On iPhone, use Safari’s Share → Add to Home Screen. In
+                    Chrome, choose Install from the browser menu.
+                  </p>
+                </>
+              ) : modal === "Circles" ? (
+                <>
+                  {circleButtons}
+                  <button type="button" onClick={() => view(filters[3])}>
+                    <Clock3 />
+                    Reconnect
+                  </button>
+                </>
+              ) : modal === "Google setup" ? (
+                <>
+                  <p>
+                    In{" "}
+                    <a
+                      href="https://console.cloud.google.com/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Google Cloud Console
+                    </a>
+                    , create a project and enable the Drive API and People API.
+                  </p>
+                  <p>
+                    Under Google Auth Platform, set up the consent screen and
+                    add yourself as a test user. Create a Web application client
+                    with this authorized JavaScript origin.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigator.clipboard
+                        .writeText(location.origin)
+                        .then(() => tell("Copied"))
+                    }
+                  >
+                    {location.origin}
+                    <Copy />
+                  </button>
+                  <label>
+                    Public client ID
+                    <input
+                      name="client"
+                      required
+                      defaultValue={client}
+                      pattern="[0-9]+[a-zA-Z0-9\-]*\.apps\.googleusercontent\.com"
+                      placeholder="…apps.googleusercontent.com"
+                    />
+                  </label>
+                  <p>
+                    Use the same client on each device. Never enter a client
+                    secret.
+                  </p>
+                  <button className="primary">Save client ID</button>
+                </>
+              ) : locked || modal === "Get started" ? (
+                <>
+                  <p>
+                    {locked
+                      ? "Enter your vault passphrase to access this device."
+                      : "Create a private vault or open one from Drive. Sample data stays behind. Keep your passphrase safe. It cannot be recovered."}
+                  </p>
+                  <label>
+                    Vault passphrase
+                    <input
+                      type="password"
+                      autoComplete={
+                        locked ? "current-password" : "new-password"
+                      }
+                      name="pass"
+                      minLength={12}
+                      required
+                      placeholder="At least 12 characters"
+                    />
+                  </label>
+                  {!locked && (
+                    <label>
+                      Confirm for new vault
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        name="pass2"
+                        placeholder="Repeat passphrase"
+                      />
+                    </label>
+                  )}
+                  {locked ? (
+                    <button className="primary">Unlock</button>
+                  ) : (
+                    <>
+                      {client ? (
+                        <>
+                          <button value="create" className="primary">
+                            <Cloud />
+                            Continue with Google
+                          </button>
+                          <button value="restore">
+                            Open existing Drive vault
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="primary"
+                          onClick={() => popup("Google setup")}
+                        >
+                          <Cloud />
+                          Set up Google sync
+                        </button>
+                      )}
+                      <button value="local">
+                        <Lock />
+                        Start on this device
+                      </button>
+                      {client && setup}
+                      <label>
+                        Restore an encrypted backup
+                        <input
+                          type="file"
+                          accept=".json"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0],
+                              pass = String(
+                                new FormData(e.target.form!).get("pass"),
+                              );
+                            if (!file) return;
+                            e.target.value = "";
+                            wait(true);
+                            try {
+                              const next = await unlock(
+                                pass,
+                                JSON.parse(await file.text()),
+                              );
+                              rows(next);
+                              await save(next);
+                              location.reload();
+                            } catch {
+                              fail(
+                                "Enter the original passphrase before choosing a valid backup.",
+                              );
+                            } finally {
+                              wait(false);
+                            }
+                          }}
+                        />
+                      </label>
+                    </>
+                  )}
+                </>
+              ) : isContact ? (
+                <>
+                  {fields.map((f) => (
+                    <label key={f}>
+                      {f}
+                      <input
+                        name={f}
+                        type={
+                          f === "email"
+                            ? "email"
+                            : f === "phone"
+                              ? "tel"
+                              : "text"
+                        }
+                        required={f === "name"}
+                        defaultValue={modal === "Edit contact" ? r[f] : ""}
+                        placeholder={
+                          f === "circles"
+                            ? "Friends, Work"
+                            : f === "LinkedIn"
+                              ? "https://www.linkedin.com/in/…"
+                              : ""
+                        }
+                      />
+                    </label>
+                  ))}
+                  <button className="primary">Save contact</button>
+                  {modal === "Edit contact" && (
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={async () => {
+                        if (
+                          confirm(
+                            "Remove this contact from Power Contacts only?",
+                          ) &&
+                          (await edit(r.id, { deleted: "yes" }))
+                        )
+                          show(false);
+                      }}
+                    >
+                      <Trash2 />
+                      Delete contact
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p>{r?.name}</p>
+                  {!["Reminder", "Note"].includes(modal) && (
+                    <select name="kind" defaultValue={entry.kind}>
+                      {["Meeting", "Call", "Coffee", "Message", "Other"].map(
+                        (s) => (
+                          <option key={s}>{s}</option>
+                        ),
+                      )}
+                    </select>
+                  )}
+                  <textarea
+                    name="text"
+                    required
+                    defaultValue={entry.text}
+                    placeholder={
+                      modal === "Reminder"
+                        ? "What should you remember?"
+                        : "Write something…"
+                    }
+                  />
+                  <input
+                    name="date"
+                    aria-label="Date"
+                    type="date"
+                    required
+                    defaultValue={entry.date || date()}
+                  />
+                  <button className="primary">Save</button>
+                  {entry.id && (
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => edit(entry.id, { deleted: "yes" })}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </>
+              )}
+            </fieldset>
+            {busy && <p>Working…</p>}
+            {error && (
+              <p className="danger" role="alert">
+                {error}
+              </p>
+            )}
+          </form>
+        </div>
+      )}
+      {toast && <aside>{toast}</aside>}
+    </div>
+  );
+}
+const root = createRoot(document.getElementById("root")!);
+async function boot() {
+  root.render(<App stored={await packet()} />);
+  return new Promise<void>(() => {});
+}
+if (navigator.locks)
+  navigator.locks
+    .request("power-contacts", { ifAvailable: true }, async (lock) => {
+      if (lock) return boot();
+      root.render(
+        <div className="empty">
+          Power Contacts is already open on this device.
+          <button onClick={() => location.reload()}>Retry</button>
+        </div>,
+      );
+    })
+    .catch(() =>
+      root.render(
+        <p>Browser storage unavailable. Allow site data and reload.</p>,
+      ),
+    );
+else boot();
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+  navigator.serviceWorker.register("./sw.js");
+document.addEventListener("gesturestart", (e) => e.preventDefault(), {
+  passive: false,
+});
+document.addEventListener(
+  "wheel",
+  (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  },
+  { passive: false },
+);
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && ["+", "-", "=", "0"].includes(e.key))
+    e.preventDefault();
+});

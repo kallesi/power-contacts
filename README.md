@@ -1,72 +1,43 @@
 # Power Contacts
-Leverage the power of plain text.
 
----
+[Open Power Contacts](https://kallesi.github.io/power-contacts/) · [Google Cloud Console](https://console.cloud.google.com/)
 
-<img src="assets/favicon.ico" width=20% height=20%>
-<img src="assets/screencap_main_page.png">
-<img src="assets/screencap_tags_page.png">
-<img src="assets/screencap_events_page.png">
-<img src="assets/screencap_contact_page.png">
-<img src="assets/screencap_sync_page.png">
+An installable, offline-capable personal address book for phones and desktops. Browse the sample directory, then choose **Get started** to create your own encrypted vault. Edits to the demo disappear on reload. You can start locally with no account.
 
-# Power Contacts
+Organize people with circles and favorites, keep private notes, log conversations and set dated reminders. **Reconnect** finds people without a logged interaction in the last 90 days. Reminders appear in the app only. Save a LinkedIn profile URL on a contact to open it directly.
 
-## Overview
+## Install
 
-Power Contacts is an intuitive contact management tool designed to enhance how you organize and access your network. Built with an offline-first approach, it offers seamless integration with Google Contacts, allowing you to sync and manage your contacts effortlessly.
+Open the published site in Safari on iPhone and use Share → Add to Home Screen. In Chrome or Edge, choose Install from the browser menu. Open the installed app before setting up the vault. Some browsers isolate installed apps from ordinary tabs. Let the first online load finish before going offline.
 
-## Features
+## Set up Google sync from scratch
 
-- **Tagging System:** Easily add and manage tags for your contacts. Use tags like `#work`, `#school`, or any custom label to categorize your network efficiently.
-- **Event Tracking:** Attach events (past or future) to your contacts with simple date annotations.
-- **Advanced Search:** Use the signature feature to filter contacts by multiple tags. For example, searching `tag1,tag2` will show contacts that match both tags, providing a powerful way to navigate your network.
-- **Offline-First:** Access and manage your contacts without an internet connection. Your data is stored locally, ensuring that you own it.
-- **Syncing Mechanism:** With a straightforward pull-push-merge sync process, keep your local contacts up-to-date with Google Contacts.
+You need one Google Cloud project and **one Web application client ID shared across your devices**. No application server, service account, billing project or client secret is needed for normal personal use within free quotas.
 
-## Setup
+1. In [Cloud Console](https://console.cloud.google.com/projectcreate), create and select a project, for example Power Contacts.
+2. Enable the [Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and [People API](https://console.cloud.google.com/apis/library/people.googleapis.com).
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure branding with app name and support email. For a personal Gmail account, choose External, leave it in Testing and add your account under Audience → Test users. Public distribution may require verification.
+4. Under Data Access, add openid, userinfo.email, https://www.googleapis.com/auth/drive.appdata and https://www.googleapis.com/auth/contacts.readonly.
+5. Under [Clients](https://console.cloud.google.com/auth/clients), create a **Web application**. Add the authorized JavaScript origin `https://kallesi.github.io` with no trailing slash or repository path. For a fork, use your own origin. For local development add `http://localhost:5173`. Popup authorization needs no redirect URI.
+6. Copy only the public ID ending in `.apps.googleusercontent.com`. In Power Contacts choose **Get started → Set up Google sync**, or **Settings → Set up Google OAuth** for an existing local vault. Paste the ID and save. Allow popups.
+7. For a new vault enter and confirm a strong unique passphrase and choose **Continue with Google**. For an existing local vault choose **Connect Google Drive** in Settings. That uploads its encrypted content. Keep a safe copy of the passphrase in a password manager.
+8. To import Google contacts, choose **Settings → Import Google Contacts** and grant read-only access. Reimport to refresh linked records. This fetches primary name, phone, email, organization, job title and city. A refresh can overwrite local edits to those fields. It skips Google notes entirely. Nothing is written back. Missing Google records stay in the vault. Deleted local records stay hidden.
+9. On another device configure the same client ID, enter the original passphrase and choose **Open existing Drive vault**. Use the same Google account. Creating independent local vaults generates different salts and they cannot be joined automatically.
 
-1. **Google Cloud Setup:** 
-   - Create a Google Cloud project.
-   - Set up OAuth 2.0 in the Google Cloud console.
-   - Enable the People API. [Learn more](https://developers.google.com/workspace/guides/create-credentials)
+The client ID is saved per browser. To preconfigure a deployment, set VITE_GOOGLE_CLIENT_ID during build. Never put a client secret, token, personal data or backup in the repository.
 
-2. **Credentials Handling:** 
-   - Download the `credentials.json` from your Google Cloud project.
-   - Place it in the install directory.
+## Storage and security
 
-3. **Launching the App:**
-   - Run `main.py` or the executable.
-   - Follow the OAuth screen instructions to authorize access.
-   - A `token.json` will be generated for future access.
+- A passphrase derives a non-exportable AES-256-GCM key using Web Crypto PBKDF2-SHA256 with a random 16-byte salt and 600,000 iterations. Every save uses a fresh 96-bit IV. Encrypted snapshots are stored in IndexedDB and optionally in Drive's appDataFolder. OAuth access tokens and decrypted records stay in memory. Device ID, Google subject, client ID and sync status live in local storage.
+- Use **Settings → Lock vault** or reload when finished. Authorization is session-only. Reconnect after reload or token expiry. With an active token the app syncs while visible, after edits and on resume when dialogs are closed. It does not run a background server.
+- Each device writes one snapshot. Sync downloads all snapshots and merges fields by timestamp with a deterministic tie breaker. Keep device clocks accurate. Separate notes are independent records. Concurrent edits of the same field can lose one value. Deletions are tombstones, not secure erasure. This approach targets personal datasets and transfers whole snapshots.
+- **Keep encrypted backups.** Export under Settings and restore from Get started with the original passphrase. Browser storage can be evicted. Removing site data, losing access to the project or deleting Drive app data may lose the only copy. There is no password reset. Removing a local vault does not remove cloud copies. Manage access in Google Account and hidden data under Drive → Settings → Manage apps.
+- The unlocked app trusts the delivered JavaScript, the Google Identity Services script, your browser and other sites hosted on the same origin. GitHub Pages project paths share an origin. For stronger isolation, deploy to a dedicated trusted origin. Encryption does not protect an unlocked or compromised client. This project has not undergone an independent security audit.
 
-Power Contacts offers a robust and efficient solution for managing your connections. Start organizing your contacts today!
+## Development
 
-# Build instructions
+Use Node 24 and npm. Run `npm ci`, then `npm run dev`. Run `npm test` for merge and encryption tests. `npm run build` type-checks and generates a static site in dist, including a versioned offline worker. Serve that folder with `python -m http.server 4173 --directory dist`. With Python Playwright and Chromium installed, run `python tests/google.py` and `python tests/offline.py` against that server. Google responses are simulated.
 
-To build from source, make sure you have Python 3.12 and node 20 installed.
+Publish the contents of dist including .nojekyll to the root of the gh-pages branch. GitHub Pages is configured to serve that branch. Close all installed app windows and tabs to let an updated service worker activate.
 
-- Clone the repository `git clone https://github.com/kallesi/power-contacts .`
-- Create a python virtual environment
-  - `cd /path/to/project/`
-  - `python -m venv venv`
-- Install all requirements 
-  - `pip install -r requirements.txt`
-- Go to the frontend folder and install npm dependencies
-  - `cd frontend`
-  - `npm i`
-- You have the project set up. Start a development server by
-  - Frontend: 
-    - `cd frontend`
-    - `npm run dev`
-  - Backend
-    - Go to `main.py` and at the very bottom and make sure `mode = RunMode.DEV`
-- Once you are ready to build, go to the frontend folder. Run
-  - `npm run build` - This will turn the React code into static files.
-  - Go back to `main.py` and make sure `mode = RunMode.PROD`
-  - Run the file, the app should work as expected
-- Building the executable:
-  - The `setup.py` script contains the build instructions
-  - Run `python setup.py bdist-msi` to get a windows installer
-  - Run `python setup.py build` to get a regular folder with an `.exe` along with libraries/header files
-
+The previous Python desktop implementation remains available in [Git history](https://github.com/kallesi/power-contacts/tree/92b64ec). No legacy note syntax or pickle files are read.
