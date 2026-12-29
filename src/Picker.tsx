@@ -13,6 +13,7 @@ type Props = {
   defaultValue?: string;
   onChange?: (value: string) => void;
   search?: boolean;
+  inline?: boolean;
   custom?: boolean;
   disabled?: boolean;
   placeholder?: string;
@@ -41,6 +42,7 @@ export function Picker({
   defaultValue,
   onChange,
   search,
+  inline = false,
   custom,
   disabled,
   placeholder,
@@ -90,7 +92,7 @@ export function Picker({
     type("");
   }
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || inline) return;
     const field = input.current!,
       list = menu.current!,
       viewport = window.visualViewport;
@@ -124,16 +126,57 @@ export function Picker({
       viewport?.removeEventListener("resize", position);
       viewport?.removeEventListener("scroll", position);
     };
-  }, [open, search, matches.length]);
+  }, [open, inline, search, matches.length]);
   useLayoutEffect(() => {
     if (open && index >= 0)
       menu.current?.children[index]?.scrollIntoView({ block: "nearest" });
   }, [index, open]);
+  const list = open && (
+    <div
+      className="pickerMenu"
+      ref={menu}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        if (
+          el.scrollTop + el.clientHeight >= el.scrollHeight - 60 &&
+          limit < matches.length
+        )
+          more(limit + 60);
+      }}
+      id={id}
+      role="listbox"
+      aria-label={label}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      {matches.slice(0, Math.max(limit, index + 1)).map((o, i) => (
+        <div
+          key={o.value}
+          id={id + "-" + i}
+          role="option"
+          aria-selected={o.value === chosen}
+          className={index === i ? "highlight" : ""}
+          onClick={() => select(o)}
+        >
+          <span>
+            {o.label}
+            {o.detail && <small>{o.detail}</small>}
+          </span>
+          {chosen === o.value && <Check />}
+        </div>
+      ))}
+      {!matches.length && <div>No matches</div>}
+    </div>
+  );
   return (
-    <span className="picker">
+    <span className={inline ? "picker inlinePicker" : "picker"}>
       {name && <input type="hidden" name={name} value={chosen} />}
       <input
         ref={input}
+        autoFocus={inline}
         role="combobox"
         aria-label={label}
         aria-autocomplete={search ? "list" : "none"}
@@ -203,48 +246,7 @@ export function Picker({
         }}
       />
       <ChevronDown />
-      {open &&
-        createPortal(
-          <div
-            className="pickerMenu"
-            ref={menu}
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              if (
-                el.scrollTop + el.clientHeight >= el.scrollHeight - 60 &&
-                limit < matches.length
-              )
-                more(limit + 60);
-            }}
-            id={id}
-            role="listbox"
-            aria-label={label}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-          >
-            {matches.slice(0, Math.max(limit, index + 1)).map((o, i) => (
-              <div
-                key={o.value}
-                id={id + "-" + i}
-                role="option"
-                aria-selected={o.value === chosen}
-                className={index === i ? "highlight" : ""}
-                onClick={() => select(o)}
-              >
-                <span>
-                  {o.label}
-                  {o.detail && <small>{o.detail}</small>}
-                </span>
-                {chosen === o.value && <Check />}
-              </div>
-            ))}
-            {!matches.length && <div>No matches</div>}
-          </div>,
-          document.body,
-        )}
+      {inline ? list : list && createPortal(list, document.body)}
     </span>
   );
 }

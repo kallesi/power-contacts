@@ -82,3 +82,18 @@
     width: 42vw;
   }
 }
+
+.inlinePicker > svg {
+  display: none;
+}
+.inlinePicker .pickerMenu {
+  position: static;
+  margin-top: 8px;
+  height: min(38dvh, 310px);
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.inlinePicker .pickerMenu [role="option"] {
+  min-height: 48px;
+}

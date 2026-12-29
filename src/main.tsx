@@ -528,6 +528,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (modal === "Quick log") return;
     const form = new FormData(e.currentTarget),
       v = Object.fromEntries(form) as Row;
     for (const k of Object.keys(v))
@@ -677,6 +678,17 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       </button>
     );
   }
+  const quickLog = (
+    <button
+      className="quickLog"
+      title="Quick log"
+      disabled={!people.length || busy}
+      onClick={() => popup("Quick log")}
+    >
+      <Clock3 />
+      Quick log
+    </button>
+  );
   const pages = ["Network", "Calendar"].map((name, i) => (
     <button
       key={name}
@@ -957,7 +969,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         </button>
         {nav(0)}
         {pages}
-        {nav(2)}{" "}
+        {nav(2)}
+        {quickLog}
       </nav>
       <section inert={!!modal} className="directory">
         {page === "Calendar" ? (
@@ -1192,6 +1205,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
           {nav(0)}
           {pages}
           {nav(2)}
+          {quickLog}
           {settings}
         </div>
       </section>
@@ -1352,10 +1366,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     Email
                   </a>
                 )}
-                <button onClick={() => popup("Quick log")}>
-                  <Clock3 />
-                  Quick log
-                </button>
                 <button onClick={() => popup("Reminder")}>
                   <Bell />
                   Remind
@@ -1616,47 +1626,28 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   )}
                 {modal === "Quick log" ? (
                   <>
-                    <h3>{r.name} · Today</h3>
-                    <p>Choose an interaction to log it now.</p>
-                    <div className="quickKinds">
-                      {(
-                        [
-                          ["Call", Phone],
-                          ["Message", MessageCircle],
-                          ["Meeting", Users],
-                          ["Coffee", Coffee],
-                          ["Other", MessagesSquare],
-                        ] as const
-                      ).map(([kind, Icon]) => (
-                        <button
-                          className="outline"
-                          type="button"
-                          key={kind}
-                          onClick={async () => {
-                            if (
-                              await edit(crypto.randomUUID(), {
-                                kind,
-                                date: date(),
-                                person: r.id,
-                                text: "Caught up",
-                              })
-                            )
-                              tell(kind + " logged · " + r.name);
-                          }}
-                        >
-                          <Icon />
-                          {kind}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      className="link"
-                      type="button"
-                      onClick={() => popup("Interaction")}
-                    >
-                      Choose another date or add details
-                      <ChevronRight />
-                    </button>
+                    <p>Select a contact to log “Caught up” for today.</p>
+                    <Picker
+                      inline
+                      search
+                      label="Contact"
+                      placeholder="Search contacts"
+                      options={contacts(people)}
+                      disabled={busy}
+                      onChange={async (id) => {
+                        const contact = people.find((p) => p.id === id);
+                        if (!contact || busy) return;
+                        if (
+                          await edit(crypto.randomUUID(), {
+                            kind: "Other",
+                            date: date(),
+                            person: id,
+                            text: "Caught up",
+                          })
+                        )
+                          tell("Logged · " + contact.name);
+                      }}
+                    />
                   </>
                 ) : inCenter ? (
                   <SyncCenter
