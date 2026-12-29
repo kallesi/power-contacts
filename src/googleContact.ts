@@ -63,9 +63,21 @@ export function mergeGoogleFields(row: DB[string] | undefined, fresh: Row) {
 export function changesFor(p: Row, before: GooglePerson) {
   const old = googleValues(before);
   return keys
-    .filter((k) => p[k] && p[k] !== old[k])
+    .filter((k) => {
+      if (p[k]) return p[k] !== old[k];
+      // Only a known, previously populated field can be cleared. Missing
+      // fields and blank new contacts must never request a deletion.
+      return (
+        k !== "name" &&
+        p[k] === "" &&
+        !!before.resourceName &&
+        !!p["google_" + k] &&
+        !!old[k]
+      );
+    })
     .map((k) => ({
       key: k,
+      removal: p[k] === "",
       conflict:
         !!before.resourceName &&
         (!!p["conflict_" + k] ||
@@ -82,7 +94,25 @@ export function buildUpdate(p: Row, before: GooglePerson, selected: string[]) {
     .filter((d) => selected.includes(d.key))
     .map((d) => d.key);
   function replace(values: Value[] | undefined, updates: Value) {
-    return [{ ...values?.[0], ...updates }, ...(values?.slice(1) || [])];
+    const rest = values?.slice(1) || [];
+    // People replaces the entire array named in the update mask.
+    if (updates.value === "") return rest;
+    const first = { ...values?.[0], ...updates };
+    for (const key of Object.keys(updates)) {
+      if (updates[key] === "") delete first[key];
+    }
+    // A structured address or organization may have other data to retain.
+    const meaningful = Object.keys(first).some(
+      (k) =>
+        ![
+          "type",
+          "metadata",
+          "formattedType",
+          "formattedValue",
+          "current",
+        ].includes(k) && first[k],
+    );
+    return meaningful ? [first, ...rest] : rest;
   }
   if (fields.includes("name")) {
     // One free-form name from the editor. Let Google parse it without guessing which word is the surname.

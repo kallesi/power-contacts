@@ -5,6 +5,7 @@ renewals=[]
 from playwright.sync_api import sync_playwright
 files={}
 person={'resourceName':'people/abc','names':[{'displayName':'Test Person'}],'metadata':{'sources':[{'type':'CONTACT','etag':'revision'}]},'urls':[{'value':'https://linkedin.com/in/test-person'}],'phoneNumbers':[{'value':'040 1234567','canonicalForm':'+358401234567'}]}
+person['emailAddresses']=[{'value':'remove@example.org'}]
 contacts=[person]
 writes=[]
 grants=[]
@@ -36,7 +37,13 @@ def mock(route):
             body=json.loads(req.post_data)
             assert 'private note' not in req.post_data
             writes.append(req.method)
-            if req.method=='PATCH':
+            if req.method=='PATCH' and 'updatePersonFields=emailAddresses&' in url:
+                assert body['emailAddresses']==[]
+                assert body['metadata']['sources'][0]['etag']=='revision'
+                assert set(body)=={'emailAddresses','metadata'}
+                person.pop('emailAddresses')
+                data=person
+            elif req.method=='PATCH':
                 assert 'updatePersonFields=names,phoneNumbers&' in url
                 assert body['phoneNumbers'][0]['value']=='+358409876543'
                 person['phoneNumbers']=[{'value':'+358409876543'}]
@@ -140,6 +147,20 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             click('Update Google contact')
             p.locator('form').wait_for(state='hidden')
             assert not p.locator('.fieldDiff').count()
+            p.get_by_title('Edit Email').click()
+            p.fill('input[aria-label=Email]', '')
+            p.get_by_title('Save Email').click()
+            p.locator('.fieldDiff[data-field=email]').wait_for()
+            click('Save to Google')
+            p.get_by_text('Remove from Google Contacts',exact=True).wait_for()
+            assert not p.locator('input[value=email]').is_checked()
+            click('Update Google contact')
+            p.get_by_text('Choose a field to save.').wait_for()
+            assert writes==['PATCH']
+            p.locator('input[value=email]').check()
+            click('Update Google contact')
+            p.locator('form').wait_for(state='hidden')
+            assert not p.locator('.fieldDiff').count()
             p.get_by_title('New contact').click()
             p.fill('input[name=name]','Z Local')
             click('Save contact')
@@ -149,7 +170,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             click('Settings')
             sync_in_settings('Sync now')
             assert p.locator('.line').count()==2
-            assert writes==['PATCH','POST']
+            assert writes==['PATCH','PATCH','POST']
             assert len(grants)==1
             assert 'mock-private-token' not in p.evaluate('JSON.stringify(localStorage)')
             p.close()

@@ -1430,7 +1430,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                           <input
                             type="checkbox"
                             name="share"
-                            defaultChecked={!d.conflict}
+                            defaultChecked={!d.conflict && !d.removal}
                             value={d.key}
                             onClick={(e) => {
                               if (
@@ -1448,15 +1448,21 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                                 : ""}
                             </b>
                             {d.before && <small>Google · {d.before}</small>}
-                            {d.value}
+                            {d.removal ? (
+                              <strong className="danger">
+                                Remove from Google Contacts
+                              </strong>
+                            ) : (
+                              d.value
+                            )}
                           </span>
                         </label>
                       ))}
                       {changesFor(r, review.before).length ? (
                         <>
                           <p>
-                            Only checked details will be shared. Notes, activity
-                            and relationship data stay private.
+                            Only checked changes will be applied. Notes,
+                            activity and relationship data stay private.
                           </p>
                           <button className="primary">
                             {review.before.resourceName
@@ -1465,7 +1471,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                           </button>
                         </>
                       ) : (
-                        <p>No changes to send.</p>
+                        <p>
+                          {hasDifferences(r)
+                            ? "Google already matches these edits. Use Sync now to refresh the last saved values."
+                            : "No changes to send."}
+                        </p>
                       )}
                     </>
                   )

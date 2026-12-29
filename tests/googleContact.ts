@@ -72,3 +72,43 @@ test("Google field differences survive refresh and clear on convergence", () => 
     true,
   );
 });
+
+test("Only approved local clears remove Google values, preserving siblings", () => {
+  const before = {
+    resourceName: "people/test",
+    metadata: { sources: [{ type: "CONTACT", etag: "v1" }] },
+    emailAddresses: [{ value: "old" }, { value: "second" }],
+    phoneNumbers: [{ value: "123" }],
+    organizations: [{ name: "Studio", title: "Director" }],
+    addresses: [{ city: "London", streetAddress: "High Street" }],
+  };
+  const p = {
+    email: "",
+    google_email: "old",
+    phone: "",
+    google_phone: "123",
+    company: "",
+    google_company: "Studio",
+    city: "",
+    google_city: "London",
+  };
+  assert.deepEqual(changesFor({ email: "" }, before), []);
+  assert.deepEqual(changesFor(p, {}), []);
+  assert.ok(changesFor(p, before).every((c) => c.removal));
+  assert.throws(() => buildUpdate(p, before, []));
+  const { patch, mask } = buildUpdate(p, before, [
+    "email",
+    "phone",
+    "city",
+    "company",
+  ]);
+  assert.equal(mask, "phoneNumbers,emailAddresses,organizations,addresses");
+  assert.deepEqual(patch.emailAddresses, [{ value: "second" }]);
+  assert.deepEqual(patch.phoneNumbers, []);
+  assert.deepEqual(patch.organizations, [{ title: "Director" }]);
+  assert.deepEqual(patch.addresses, [{ streetAddress: "High Street" }]);
+  assert.equal(
+    buildUpdate(p, before, ["phone"]).patch.emailAddresses,
+    undefined,
+  );
+});
