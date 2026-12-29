@@ -17,10 +17,34 @@ with sync_playwright() as pw:
  fits('.circlesPage')
  p.locator('.circleChart button',has_text='Friends').click()
  assert 'Friends' in p.locator('.circleRoster h3').inner_text()
+ def paths():
+    p.get_by_role('button',name='Paths from Amelia Chen').tap()
+    p.locator('.circlePaths .chain').wait_for()
+ paths()
+ p.locator('.backToCircle').tap()
+ assert 'Friends' in p.locator('.circleRoster h3').inner_text()
+ paths()
+ p.locator('.pathCircles button',has_text='Design').first.tap()
+ assert 'Design' in p.locator('.circleRoster h3').inner_text()
  hit('New circle')
  p.get_by_label('Circle name').fill('Cycling')
  hit('Save circle')
  hit('Manage members')
+ for w,h in [(1280,790),(768,830),(320,568),(390,844)]:
+    p.set_viewport_size(dict(width=w,height=h))
+    members=p.locator('.memberList')
+    assert members.evaluate("e=>e.scrollHeight>e.clientHeight"),w
+    assert p.locator('.circlesPage').evaluate("e=>e.scrollHeight<=e.clientHeight+1"),w
+    search=p.get_by_label('Search circle members')
+    y=search.bounding_box()['y']
+    members.evaluate("e=>e.scrollTop=e.scrollHeight")
+    assert members.evaluate("e=>e.scrollTop>0")
+    assert search.bounding_box()['y']==y
+    assert p.locator('.circleControls .primary').bounding_box()['y']>0
+ search.fill('Amelia')
+ assert members.locator('.circleMember').count()==1
+ search.fill('')
+ assert members.evaluate('e=>e.scrollTop==0')
  hit('Amelia Chen')
  p.locator('.circleRoster').get_by_text('Andrew Baker').click()
  hit('Save members (2)')
@@ -63,6 +87,25 @@ with sync_playwright() as pw:
  assert p.locator('.eventText',has_text='Lunch · Local design').filter(has=p.get_by_text('Meeting',exact=True)).count()==4
  hit('Circles')
  hit('Cyclists')
+ search.fill('Elena')
+ p.get_by_role('button',name='Add Elena García to Cyclists').tap()
+ p.get_by_role('button',name='Paths from Elena García').wait_for()
+ hit('Elena García')
+ p.locator('.addCircle').tap()
+ p.get_by_label('New circle',exact=True).fill('Photo club')
+ hit('Save circles')
+ for name in ['Design','Cyclists','Photo club']:
+    p.locator('.chips').get_by_text(name,exact=True).wait_for()
+ p.go_back()
+ hit('Circles')
+ search.fill('New Cyclist')
+ hit('New contact in Cyclists')
+ assert p.locator('[name=name]').input_value()=='New Cyclist'
+ assert p.locator('[name=circles]').input_value()=='Cyclists'
+ hit('Save contact')
+ p.locator('.chips').get_by_text('Cyclists',exact=True).wait_for()
+ p.go_back()
+ hit('Circles')
  p.get_by_title('Edit circle').click()
  hit('Remove circle')
  assert not p.locator('.circleChart').get_by_text('Cyclists').count()

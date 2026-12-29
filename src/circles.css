@@ -104,15 +104,12 @@
 .barTrack i {
   background: var(--circle);
 }
-.circleRoster,
 .planForm {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
-.circleRoster {
-  scroll-margin: 10px;
-}
+
 .circleRoster h3 {
   margin: 0;
   gap: 8px;
@@ -276,4 +273,134 @@
 .circlePicker .circleChoices button {
   overflow-wrap: anywhere;
   white-space: normal;
+}
+.memberList,
+.circlePaths,
+.circleChart {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  min-height: 0;
+}
+.memberList {
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+.memberRow {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.memberRow .circleMember {
+  flex: 1;
+  border: 0;
+  min-height: 52px;
+}
+.memberRow .memberPath {
+  min-height: 42px;
+  font-size: 12px;
+  padding-inline: 7px;
+}
+.memberList > button {
+  width: 100%;
+  color: var(--blue);
+}
+.circleRoster {
+  gap: 10px;
+  scroll-margin: 10px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.circleRoster > :not(.memberList, .circlePaths) {
+  flex: none;
+}
+.circleRoster > p {
+  margin: 0;
+}
+.circleRoster .backToCircle {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.circlePaths .cardPaths h3 {
+  margin: 0;
+}
+.circlePaths .cardPaths .tile {
+  padding: 8px 0;
+}
+.chain .pathCircles {
+  justify-content: center;
+  margin-top: 5px;
+}
+.pathCircles button {
+  min-height: 26px;
+}
+@media (min-width: 741px), (max-width: 740px) and (min-height: 450px) {
+  .circlesPage {
+    display: flex;
+    flex-direction: column;
+  }
+  .circlesPage > header,
+  .circlesPage > .circleShortcuts {
+    flex: none;
+  }
+  .circlesPage .circleLayout {
+    flex: 1;
+    min-height: 300px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .circleLayout > .tile {
+    max-height: 100%;
+  }
+}
+@media (max-width: 740px) {
+  .circlesPage:not(.focusedCircle) {
+    display: block;
+  }
+  .circlesPage:not(.focusedCircle) .circleLayout {
+    grid-template-rows: auto auto;
+  }
+
+  .circleLayout > .circleChart {
+    overscroll-behavior-y: auto;
+    max-height: 48dvh;
+  }
+  .memberList {
+    max-height: 43dvh;
+  }
+  .focusedCircle .circleChart,
+  .focusedCircle > .circleShortcuts,
+  .focusedCircle > header {
+    display: none;
+  }
+  .focusedCircle .memberList {
+    max-height: none;
+  }
+}
+@media (max-height: 449px) and (max-width: 740px) {
+  .focusedCircle .memberList,
+  .circlePaths {
+    max-height: 46dvh;
+  }
+}
+.memberRow .quickAdd {
+  color: var(--blue);
+  min-height: 36px;
+  font-size: 13px;
+}
+.profile .chips .addCircle {
+  background: var(--soft);
+  color: var(--blue);
+  min-height: 27px;
+  font-size: 12px;
+}
+.addCircle svg {
+  width: 13px;
+  height: 13px;
+}
+.circlePicker .circleChoices {
+  max-height: 28dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 2px;
 }

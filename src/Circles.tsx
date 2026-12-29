@@ -1,5 +1,5 @@
 import { Picker } from "./Picker";
-import { useState, useRef, type CSSProperties } from "react";
+import { useState, useRef, type ReactNode, type CSSProperties } from "react";
 import {
   Layers,
   Plus,
@@ -7,6 +7,8 @@ import {
   Pencil,
   Trash2,
   ArrowRight,
+  ArrowLeft,
+  Route,
   Users,
   ChevronRight,
   UserPlus,
@@ -121,12 +123,18 @@ const branches = [
   "Chosen family",
 ];
 export function CirclePicker({
+  compact,
   people,
   role,
   groups,
   tint,
   initial,
-}: { initial: string[]; people: Row[]; role?: string } & Index) {
+}: {
+  compact?: boolean;
+  initial: string[];
+  people: Row[];
+  role?: string;
+} & Index) {
   const [personalRole, assign] = useState(role || "");
   const roles = Array.from(
     new Set([
@@ -166,20 +174,22 @@ export function CirclePicker({
   }
   return (
     <div className="circlePicker">
-      <label>
-        Who is this person to me?
-        <Picker
-          label="Who is this person to me?"
-          name="personalRole"
-          search
-          custom
-          value={personalRole}
-          onChange={assign}
-          options={[{ label: "Not specified", value: "" }, ...roles]}
-          placeholder="Choose or type a relationship…"
-        />
-      </label>
-      <small>Circles</small>
+      {!compact && (
+        <label>
+          Who is this person to me?
+          <Picker
+            label="Who is this person to me?"
+            name="personalRole"
+            search
+            custom
+            value={personalRole}
+            onChange={assign}
+            options={[{ label: "Not specified", value: "" }, ...roles]}
+            placeholder="Choose or type a relationship…"
+          />
+        </label>
+      )}
+      {!compact && <small>Circles</small>}
       <input type="hidden" name="circles" value={values.join(", ")} />
       <div className="circleChoices">
         {names.map((g) => (
@@ -229,6 +239,11 @@ export function CirclePicker({
 }
 
 type Props = Index & {
+  selected: string;
+  onSelect: (name: string) => void;
+  newContact: (circle: string, name: string) => void;
+  notify: (text: string) => void;
+  paths: (anchor: Row, openCircle: (name: string) => void) => ReactNode;
   people: Row[];
   all: Row[];
   last: Map<string, string>;
@@ -239,6 +254,11 @@ type Props = Index & {
   busy: boolean;
 };
 export function Circles({
+  newContact,
+  notify,
+  selected,
+  onSelect,
+  paths,
   groups,
   tint,
   people,
@@ -250,13 +270,15 @@ export function Circles({
   commit,
   busy,
 }: Props) {
-  const [selected, pick] = useState(groups[0] || ""),
+  const [pathId, trace] = useState(""),
     [mode, edit] = useState(""),
     [draft, type] = useState(""),
     [color, paint] = useState(palette[0]),
     [query, search] = useState(""),
     [limit, more] = useState(40),
     [chosen, set] = useState<string[]>([]);
+  const listRef = useRef<HTMLDivElement>(null),
+    previousScroll = useRef(0);
   const rosterRef = useRef<HTMLElement>(null);
   function reveal() {
     if (matchMedia("(max-width:740px)").matches)
@@ -280,6 +302,7 @@ export function Circles({
     })
     .sort((a, b) => b.members.length - a.members.length);
   const members = index.get(current) || [];
+  const anchor = members.find((p) => p.id === pathId);
   const largest = Math.max(1, stats[0]?.members.length || 0);
   const metadata = all.find((p) => p.kind === "circle" && p.name === current);
   const conflict = groups.some(
@@ -287,13 +310,15 @@ export function Circles({
       (mode === "new" || g !== current) && canonical(g) === canonical(draft),
   );
   function reset(g: string) {
-    pick(g);
+    trace("");
+    onSelect(g);
     edit("");
     search("");
     more(40);
   }
   function start(action: string) {
     reveal();
+    trace("");
     edit(action);
     type(action === "new" ? "" : current);
     paint(
@@ -349,15 +374,35 @@ export function Circles({
           });
         }
     });
-    if (ok) reset(remove ? "" : name);
+    if (ok) {
+      reset(remove ? "" : name);
+      if (mode === "members") reveal();
+    }
   }
-  const roster = (mode === "members" ? people : members).filter((p) =>
-    (p.name + " " + (p.company || "") + " " + (p.email || ""))
-      .toLowerCase()
-      .includes(query.toLowerCase()),
+  const ids = new Set(members.map((p) => p.id));
+  async function quickAdd(p: Row) {
+    if (busy || ids.has(p.id)) return;
+    if (
+      await commit((db) =>
+        change(db, p.id, { circles: [...circles(p), current].join(", ") }),
+      )
+    ) {
+      notify(p.name + " added to " + current);
+    }
+  }
+  const roster = (mode === "members" || query.trim() ? people : members).filter(
+    (p) =>
+      (p.name + " " + (p.company || "") + " " + (p.email || ""))
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
   );
   return (
-    <div className="workspace circlesPage">
+    <div
+      className={
+        "workspace circlesPage" +
+        (mode === "members" || anchor ? " focusedCircle" : "")
+      }
+    >
       <header>
         <h1>
           <Layers />
@@ -476,6 +521,28 @@ export function Circles({
                 </button>
               )}
             </>
+          ) : anchor ? (
+            <>
+              <button
+                className="link backToCircle"
+                onClick={() => {
+                  trace("");
+                  requestAnimationFrame(() =>
+                    listRef.current?.scrollTo(0, previousScroll.current),
+                  );
+                  reveal();
+                }}
+              >
+                <ArrowLeft />
+                Back to {current}
+              </button>
+              <div className="circlePaths">
+                {paths(anchor, (name) => {
+                  reset(name);
+                  reveal();
+                })}
+              </div>
+            </>
           ) : current ? (
             <>
               <h3>
@@ -521,7 +588,9 @@ export function Circles({
               </div>
               <input
                 type="search"
-                placeholder="Search people"
+                placeholder={
+                  mode === "members" ? "Search people" : "Find or add a member…"
+                }
                 aria-label="Search circle members"
                 value={query}
                 onChange={(e) => {
@@ -529,52 +598,99 @@ export function Circles({
                   more(40);
                 }}
               />
-              {roster.slice(0, limit).map((p) => (
-                <button
-                  className="circleMember"
-                  key={p.id}
-                  aria-pressed={
-                    mode === "members" ? chosen.includes(p.id) : undefined
-                  }
-                  onClick={() =>
-                    mode === "members"
-                      ? set(
-                          chosen.includes(p.id)
-                            ? chosen.filter((id) => id !== p.id)
-                            : [...chosen, p.id],
+              <div
+                className="memberList"
+                ref={listRef}
+                role="region"
+                aria-label="Circle members"
+                key={JSON.stringify([current, mode, query])}
+              >
+                {roster.slice(0, limit).map((p) => (
+                  <div className="memberRow" key={p.id}>
+                    <button
+                      className="circleMember"
+                      aria-pressed={
+                        mode === "members" ? chosen.includes(p.id) : undefined
+                      }
+                      onClick={() =>
+                        mode === "members"
+                          ? set(
+                              chosen.includes(p.id)
+                                ? chosen.filter((id) => id !== p.id)
+                                : [...chosen, p.id],
+                            )
+                          : visit(p.id)
+                      }
+                    >
+                      <span>{p.name[0]}</span>
+                      <div>
+                        <b>{p.name}</b>
+                        <small>{p.company || p.email || " "}</small>
+                      </div>
+                      {mode === "members" ? (
+                        chosen.includes(p.id) ? (
+                          <Check />
+                        ) : (
+                          <Plus />
                         )
-                      : visit(p.id)
-                  }
-                >
-                  <span>{p.name[0]}</span>
-                  <div>
-                    <b>{p.name}</b>
-                    <small>{p.company || p.email || " "}</small>
-                  </div>
-                  {mode === "members" ? (
-                    chosen.includes(p.id) ? (
-                      <Check />
+                      ) : (
+                        <>
+                          {due(p) && <small>Due</small>}
+                          <ChevronRight />
+                        </>
+                      )}
+                    </button>
+                    {mode !== "members" && !ids.has(p.id) ? (
+                      <button
+                        className="outline quickAdd"
+                        disabled={busy}
+                        aria-label={"Add " + p.name + " to " + current}
+                        onClick={() => quickAdd(p)}
+                      >
+                        <Plus />
+                        Add
+                      </button>
                     ) : (
-                      <Plus />
-                    )
-                  ) : (
-                    <>
-                      {due(p) && <small>Due</small>}
-                      <ChevronRight />
-                    </>
-                  )}
-                </button>
-              ))}
-              {roster.length > limit && (
-                <button onClick={() => more(limit + 40)}>Show more</button>
-              )}
-              {!roster.length && (
-                <p>
-                  {query
-                    ? "No matches."
-                    : "Use Manage members to add contacts."}
-                </p>
-              )}
+                      mode !== "members" &&
+                      people.length > 1 && (
+                        <button
+                          className="link memberPath"
+                          aria-label={"Paths from " + p.name}
+                          onClick={() => {
+                            previousScroll.current =
+                              listRef.current?.scrollTop || 0;
+                            trace(p.id);
+                            reveal();
+                          }}
+                        >
+                          <Route />
+                          Paths
+                        </button>
+                      )
+                    )}
+                  </div>
+                ))}
+                {roster.length > limit && (
+                  <button onClick={() => more(limit + 40)}>Show more</button>
+                )}
+                {mode !== "members" && (!roster.length || !query.trim()) && (
+                  <button
+                    className="link"
+                    disabled={busy}
+                    onClick={() => newContact(current, query.trim())}
+                  >
+                    <UserPlus />
+                    New contact in {current}
+                  </button>
+                )}
+                {!roster.length && (
+                  <p>
+                    {query
+                      ? "No matches."
+                      : "Search for a name above or manage members in bulk."}
+                  </p>
+                )}
+              </div>
             </>
           ) : (
             <p>Choose New circle to begin.</p>

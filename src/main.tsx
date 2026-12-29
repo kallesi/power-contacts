@@ -151,6 +151,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     [id, pick] = useState("0"),
     [detail, show] = useState(false),
     [page, setPage] = useState(""),
+    [activeCircle, setActiveCircle] = useState(""),
     [day, pickDay] = useState(() => date()),
     [filter, filterBy] = useState(filters[0]),
     [q, search] = useState(""),
@@ -528,6 +529,10 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       }
       return;
     }
+    if (modal === "Edit circles") {
+      await edit(person.id, { circles: v.circles });
+      return;
+    }
     if (modal === "Relationship profile") {
       await edit(person.id, v);
       return;
@@ -733,6 +738,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     return perform("resolve", "", next);
   };
   const networkProps = {
+    openCircle: (name: string) => {
+      setActiveCircle(name);
+      route("Circles");
+    },
+    circleColor,
     commit,
     all,
     busy,
@@ -927,6 +937,20 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         {page === "Circles" ? (
           <Circles
             {...circleData}
+            notify={tell}
+            newContact={(circle, name) => {
+              popup("New contact");
+              setEntry({ circle, name });
+            }}
+            selected={activeCircle}
+            onSelect={setActiveCircle}
+            paths={(anchor, openCircle) => (
+              <ContactPaths
+                {...networkProps}
+                anchor={anchor}
+                openCircle={openCircle}
+              />
+            )}
             all={all}
             people={people}
             last={last}
@@ -1189,6 +1213,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       {c}
                     </button>
                   ))}
+                  <button
+                    className="addCircle"
+                    onClick={() => popup("Edit circles")}
+                  >
+                    <Plus />
+                    Circle
+                  </button>
                 </div>
               </div>
               <div className="actions">
@@ -2113,6 +2144,21 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       </>
                     )}
                   </>
+                ) : modal === "Edit circles" ? (
+                  <>
+                    <b>{r.name}</b>
+                    <CirclePicker
+                      compact
+                      people={people}
+                      role={r.personalRole}
+                      {...circleData}
+                      initial={circles(r)}
+                    />
+                    <button className="primary">
+                      <Check />
+                      Save circles
+                    </button>
+                  </>
                 ) : isContact ? (
                   <>
                     {fields
@@ -2129,9 +2175,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                             initial={
                               modal === "Edit contact"
                                 ? circles(r)
-                                : filter.startsWith("● ")
-                                  ? [filter.slice(2)]
-                                  : []
+                                : entry.circle
+                                  ? [entry.circle]
+                                  : filter.startsWith("● ")
+                                    ? [filter.slice(2)]
+                                    : []
                             }
                           />
                         ) : (
@@ -2154,7 +2202,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                                 })
                               }
                               defaultValue={
-                                modal === "Edit contact" ? r[f] : ""
+                                modal === "Edit contact"
+                                  ? r[f]
+                                  : f === "name"
+                                    ? entry.name || ""
+                                    : ""
                               }
                               placeholder={
                                 f === "phone"

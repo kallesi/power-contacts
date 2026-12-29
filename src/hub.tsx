@@ -1,6 +1,6 @@
 import { Picker, contacts } from "./Picker";
 import { Plans } from "./Plans";
-import type { Commit } from "./Circles";
+import { circles, type Commit } from "./Circles";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -25,6 +25,8 @@ import { nextPrompt } from "./prompts";
 import type { Row } from "./data";
 
 type Props = {
+  openCircle: (name: string) => void;
+  circleColor: (name: string) => string;
   commit: Commit;
   all: Row[];
   people: Row[];
@@ -283,6 +285,8 @@ function Connections({
   notify,
   mapping,
   anchor,
+  openCircle,
+  circleColor,
   openEntry,
 }: Props & { mapping: boolean; anchor?: Row }) {
   const ids = new Map(people.map((p) => [p.id, p]));
@@ -407,6 +411,20 @@ function Connections({
                     </div>
                   )}
                   <Person p={ids.get(id)!} visit={visit} />
+                  {ids.get(id)!.circles && (
+                    <div className="chips pathCircles">
+                      {circles(ids.get(id)!).map((name) => (
+                        <button
+                          type="button"
+                          key={name}
+                          onClick={() => openCircle(name)}
+                        >
+                          <i style={{ background: circleColor(name) }} />
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

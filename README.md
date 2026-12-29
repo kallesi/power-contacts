@@ -10,6 +10,10 @@ Organize people with circles, keep private notes, log conversations and set date
 
 **Circles** compares group size with the number of people you reached in the past 30 days. The full bar represents membership relative to the largest circle. The solid portion counts people with a logged interaction. A person can count once in each of several circles. Tap a bar to see members and who is due for a check-in. Choose **Manage members** to change several memberships together, or use the pencil to rename, recolor or remove a circle. Removing a circle keeps its contacts and their history. **Unassigned** finds contacts without a circle.
 
+Search **Find or add a member** inside a circle and tap **Add** to save an existing contact immediately. If no one matches, **New contact in…** opens a contact with the name and circle filled in. On a contact card, **+ Circle** lets you change memberships or create a circle. For larger changes, **Manage members** keeps search and save controls above a scrolling list.
+
+Tap **Paths** beside a circle member to see their route to another person. The colored circle labels along the route open the corresponding rosters. **Back to** returns to the previous member list. Sharing a circle alone does not create a connection.
+
 When adding or editing a contact, set **Who is this person to me?** to a role such as Cousin or enter a custom label. You can also edit it under **Relationship → Edit relationship → Connection**. Selecting a family role or the Family circle reveals suggestions for immediate and extended family, either parent’s side, in-laws and chosen family. Select as many circles as apply or add your own. For example, a cousin can belong to both Extended family and Mother’s side. Roles and circles are searchable, stay in the private vault and are excluded from Google Contacts updates.
 
 **Network → Plans** saves private plans and reminders to your vault and in-app calendar. Copy a draft to personalize it yourself. The app sends no messages or invitations.
