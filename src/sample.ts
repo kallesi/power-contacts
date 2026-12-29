@@ -43,6 +43,18 @@ export function sample() {
       star: [0, 3, 5, 8].includes(i) ? "yes" : "",
     }),
   );
+  [12, 21, 4, 36, 101, 17, 8, 2, 43, 22, 10, 6].forEach((days, i) =>
+    change(db, "demo" + i, {
+      kind: ["Meeting", "Call", "Message"][i % 3],
+      person: String(i + 1),
+      text: [
+        "Discussed plans for next quarter.",
+        "Caught up on current projects.",
+        "Shared an introduction.",
+      ][i % 3],
+      date: date(-days),
+    }),
+  );
   change(db, "a", {
     kind: "Note",
     person: "0",

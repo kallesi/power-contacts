@@ -1,7 +1,15 @@
+import { updateApp } from "./update";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Users,
+  ArrowDown,
+  ArrowUp,
+  SlidersHorizontal,
+  PanelRight,
+  CalendarDays,
+  NotebookPen,
+  Zap,
   Star,
   Search,
   Plus,
@@ -37,12 +45,12 @@ import "./style.css";
 const filters = ["All contacts", "Favorites", "Reminders", "Reconnect"];
 const icons = [Users, Star, Bell, Clock3];
 const colors = [
-  "#8c6aec",
-  "#fe9060",
-  "#26b791",
-  "#4095ed",
-  "#ea7095",
-  "#687beb",
+  "#7155b1",
+  "#b0642c",
+  "#128070",
+  "#2763ae",
+  "#a94a68",
+  "#496486",
 ];
 const fields = [
   "name",
@@ -68,10 +76,7 @@ const format = (s: string) =>
 function Avatar({ r }: { r: Row }) {
   const c = colors[(r.name.charCodeAt(0) + r.name.length + 2) % 6];
   return (
-    <div
-      className="avatar"
-      style={{ background: "linear-gradient(155deg," + c + "b0," + c + ")" }}
-    >
+    <div className="avatar" style={{ background: c + "16", color: c }}>
       {r.name
         .split(/\s+/)
         .filter(Boolean)
@@ -88,6 +93,11 @@ function App({ stored }: { stored?: Packet }) {
     [detail, show] = useState(false),
     [filter, filterBy] = useState(filters[0]),
     [q, search] = useState(""),
+    [sort, order] = useState("name"),
+    [desc, reverse] = useState(false),
+    [criteria, refine] = useState<Row>({}),
+    [collapsed, collapse] = useState(false),
+    [updateStatus, status] = useState(""),
     [modal, dialog] = useState(stored ? "Unlock" : ""),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
@@ -115,6 +125,14 @@ function App({ stored }: { stored?: Packet }) {
       .map((e) => e.person),
   );
   const pending = new Set(due.map((e) => e.person));
+  const last = new Map<string, string>();
+  for (const e of events)
+    if (!["Note", "Reminder"].includes(e.kind) && !last.has(e.person))
+      last.set(e.person, e.date);
+  const nextDue = new Map(
+    due.map((e) => [e.person, e.date] as const).reverse(),
+  );
+  const byDate = filter === filters[2] ? nextDue : last;
   const list = people.filter(
     (r) =>
       (filter === filters[0] ||
@@ -122,18 +140,49 @@ function App({ stored }: { stored?: Packet }) {
         (filter === filters[2] && pending.has(r.id)) ||
         (filter === filters[3] && !active.has(r.id)) ||
         (filter.startsWith("● ") && circles(r).includes(filter.slice(2)))) &&
+      Object.entries(criteria).every(([key, v]) => !v || r[key] === v) &&
       q
         .toLowerCase()
         .trim()
         .split(/\s+/)
         .every((t) => fields.some((f) => r[f]?.toLowerCase().includes(t))),
   );
-  if (filter === filters[2])
-    list.sort(
-      (a, b) =>
-        due.findIndex((e) => e.person === a.id) -
-        due.findIndex((e) => e.person === b.id),
+  function value(r: Row) {
+    return sort === "last"
+      ? byDate.get(r.id) || ""
+      : sort === "circles"
+        ? circles(r)[0] || ""
+        : r[sort] || "";
+  }
+  list.sort((a, b) => {
+    const x = value(a),
+      y = value(b);
+    return !x && !y
+      ? 0
+      : !x
+        ? 1
+        : !y
+          ? -1
+          : x.localeCompare(y) * (desc ? -1 : 1);
+  });
+  function column(field: string, label: string) {
+    return (
+      <button
+        className={"col-" + field}
+        onClick={() => {
+          reverse(
+            field === sort ? !desc : field === "last" && filter !== filters[2],
+          );
+          order(field);
+        }}
+      >
+        {label}
+        {field === sort && (desc ? <ArrowDown /> : <ArrowUp />)}
+      </button>
     );
+  }
+  const title = filter.replace(/^● /, "");
+  const narrowed = Object.values(criteria).some(Boolean);
   const person = list.find((r) => r.id === id) || list[0];
   const historyRows = events.filter((e) => e.person === person?.id);
   const locked = modal === "Unlock";
@@ -150,6 +199,9 @@ function App({ stored }: { stored?: Packet }) {
   }
   function view(s: string) {
     filterBy(s);
+    refine({});
+    order(s === filters[2] ? "last" : "name");
+    reverse(false);
     search("");
     select("");
     show(false);
@@ -157,6 +209,7 @@ function App({ stored }: { stored?: Packet }) {
     popup("");
   }
   function visit(s: string) {
+    collapse(false);
     select(s);
     show(true);
     if (matchMedia("(max-width:740px)").matches && !history.state?.detail)
@@ -259,6 +312,14 @@ function App({ stored }: { stored?: Packet }) {
       v = Object.fromEntries(form) as Row;
     for (const k of Object.keys(v))
       if (!k.startsWith("pass")) v[k] = v[k].trim();
+    if (modal === "Filters") {
+      refine({ company: v.company, city: v.city });
+      order(v.sort);
+      reverse(v.direction === "descending");
+      more(80);
+      popup("");
+      return;
+    }
     if (modal === "Settings" || modal === "Circles") return;
     const action =
       (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "";
@@ -297,7 +358,7 @@ function App({ stored }: { stored?: Packet }) {
     else fail("Enter some text.");
   }
   const settings = (
-    <button onClick={() => popup("Settings")}>
+    <button title="Settings" onClick={() => popup("Settings")}>
       <Settings />
       Settings
     </button>
@@ -388,7 +449,9 @@ function App({ stored }: { stored?: Packet }) {
   );
   return (
     <div
-      className={"app " + (detail && r ? "opened" : "")}
+      className={
+        "app " + (detail && r ? "opened " : "") + (collapsed ? "wide" : "")
+      }
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           if (!locked) popup("");
@@ -396,45 +459,11 @@ function App({ stored }: { stored?: Packet }) {
         }
       }}
     >
-      <nav inert={!!modal}>
+      <div className="top" inert={!!modal}>
         <h2>
-          <img src="./192.png" />
+          <Zap fill="currentColor" />
           Power Contacts
         </h2>
-        {filters.map((_, i) => nav(i))}
-        <h5>Circles</h5>
-        {circleButtons}
-        {!groups.length && <p>Add a circle when editing a contact.</p>}
-        <footer>
-          {settings}
-          {demo ? (
-            <div className="demo">
-              <b>Demo workspace</b>
-              <p>Explore with sample data. Changes here are temporary.</p>
-              {start}
-            </div>
-          ) : (
-            <button onClick={() => popup("Settings")}>
-              {online() ? <Cloud /> : <CloudOff />}
-              {online() ? "Drive connected" : "Local vault"}
-            </button>
-          )}
-        </footer>
-      </nav>
-      <section inert={!!modal} className="directory">
-        <header>
-          <h1>
-            {filter === filters[0] ? "Contacts" : filter.replace(/^● /, "")}{" "}
-            <small>{list.length}</small>
-          </h1>
-          <button
-            className="round"
-            title="New contact"
-            onClick={() => popup("New contact")}
-          >
-            <Plus />
-          </button>
-        </header>
         <div className="search">
           <Search />
           <input
@@ -451,33 +480,138 @@ function App({ stored }: { stored?: Packet }) {
             </button>
           )}
         </div>
-        {demo && <div className="mobile preview">Demo workspace{start}</div>}
+
+        <div className="account">
+          {demo ? (
+            <>
+              <span>Demo workspace</span>
+              {start}
+            </>
+          ) : (
+            <button onClick={() => popup("Settings")}>
+              {online() ? <Cloud /> : <CloudOff />}
+              {online() ? "Drive connected" : "Local vault"}
+            </button>
+          )}
+          {settings}
+        </div>
+      </div>
+      <nav inert={!!modal}>
+        <h5>Workspace</h5>
+        {filters.map((_, i) => nav(i))}
+        <h5>Circles</h5>
+        {circleButtons}
+        {!groups.length && <p>Add a circle when editing a contact.</p>}
+      </nav>
+      <section inert={!!modal} className="directory">
+        <header>
+          <h1>
+            {title}
+            <small>{list.length}</small>
+          </h1>
+          <button
+            className={"outline " + (narrowed ? "on" : "")}
+            title="Filters"
+            onClick={() => popup("Filters")}
+          >
+            <SlidersHorizontal />
+            <span className="desk">Filters{narrowed ? " •" : ""}</span>
+          </button>
+          <button
+            className="primary"
+            title="New contact"
+            onClick={() => popup("New contact")}
+          >
+            <Plus />
+            New<span className="desk"> contact</span>
+          </button>
+          <button
+            className="desk outline"
+            title={collapsed ? "Show details" : "Hide details"}
+            onClick={() => collapse(!collapsed)}
+          >
+            <PanelRight />
+          </button>
+        </header>
+        <div className="mobile tools">
+          <div className="search">
+            <Search />
+            <input
+              placeholder="Search contacts"
+              value={q}
+              onChange={(e) => {
+                search(e.target.value);
+                more(80);
+              }}
+            />
+            {q && (
+              <button title="Clear" onClick={() => search("")}>
+                <X />
+              </button>
+            )}
+          </div>
+        </div>
         {filter === filters[3] && <p>No logged conversation in 90 days</p>}
-        <div className="scroll" key={filter + q}>
-          {list.slice(0, limit).map((p, i) => {
-            const letter = p.name[0].toUpperCase();
+        <div className="scroll" key={filter + q + sort + desc}>
+          <div className="thead desk">
+            {column("name", "Name")}
+            {column("company", "Company")}
+            {column("circles", "Circle")}
+            {column(
+              "last",
+              filter === filters[2] ? "Due date" : "Last contact",
+            )}
+            <span />
+          </div>
+          {list.slice(0, limit).map((p) => {
+            const when = byDate.get(p.id);
+            const group = circles(p)[0];
+            const tint = colors[groups.indexOf(group) % 6];
             return (
-              <div key={p.id}>
-                {filter !== filters[2] &&
-                  list[i - 1]?.name[0].toUpperCase() !== letter && (
-                    <h5>{letter}</h5>
-                  )}
-                <button
-                  className={"person " + (p.id === r?.id ? "selected" : "")}
-                  onClick={() => visit(p.id)}
-                >
-                  <Avatar r={p} />
-                  <div>
-                    <b>{p.name}</b>
-                    <small>
-                      {filter === filters[2]
-                        ? due.find((e) => e.person === p.id)?.date
-                        : [p.role, p.company].filter(Boolean).join(" · ") ||
-                          p.email ||
-                          p.phone}
-                    </small>
+              <div
+                key={p.id}
+                className={
+                  "line " + (!collapsed && p.id === r?.id ? "selected" : "")
+                }
+              >
+                <button className="person" onClick={() => visit(p.id)}>
+                  <div className="who">
+                    <Avatar r={p} />
+                    <div>
+                      <b>{p.name}</b>
+                      <small className="desk">
+                        {p.role || p.email || p.phone}
+                      </small>
+                      <small className="mobile">
+                        {filter === filters[2] && when
+                          ? format(when)
+                          : [p.role, p.company].filter(Boolean).join(" · ") ||
+                            p.email ||
+                            p.phone}
+                      </small>
+                    </div>
                   </div>
-                  {p.star && <Star className="gold" />}
+                  <span className="col-company">{p.company || "—"}</span>
+                  <span className="col-circles">
+                    {group ? (
+                      <em style={{ color: tint, background: tint + "12" }}>
+                        {group}
+                      </em>
+                    ) : (
+                      "—"
+                    )}
+                    {circles(p).length > 1
+                      ? " +" + (circles(p).length - 1)
+                      : ""}
+                  </span>
+                  <span className="col-last">{when ? format(when) : "—"}</span>
+                </button>
+                <button
+                  className="fav"
+                  title={(p.star ? "Unfavorite " : "Favorite ") + p.name}
+                  onClick={() => edit(p.id, { star: p.star ? "" : "yes" })}
+                >
+                  <Star className={p.star ? "gold" : ""} />
                 </button>
               </div>
             );
@@ -547,7 +681,7 @@ function App({ stored }: { stored?: Packet }) {
               >
                 <ArrowLeft />
               </button>
-              <div />
+              <strong>Contact record</strong>
               <button
                 title="Favorite"
                 onClick={() => edit(r.id, { star: r.star ? "" : "yes" })}
@@ -561,15 +695,19 @@ function App({ stored }: { stored?: Packet }) {
             </div>
             <div className="identity">
               <Avatar r={r} />
-              <h1>{r.name}</h1>
-              <p>{[r.role, r.company].filter(Boolean).join(" at ")}</p>
-              <div className="chips">
-                {circles(r).map((c) => (
-                  <button key={c} onClick={() => view("● " + c)}>
-                    <i style={{ background: colors[groups.indexOf(c) % 6] }} />
-                    {c}
-                  </button>
-                ))}
+              <div className="summary">
+                <h1>{r.name}</h1>
+                <p>{[r.role, r.company].filter(Boolean).join(" at ")}</p>
+                <div className="chips">
+                  {circles(r).map((c) => (
+                    <button key={c} onClick={() => view("● " + c)}>
+                      <i
+                        style={{ background: colors[groups.indexOf(c) % 6] }}
+                      />
+                      {c}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="actions">
                 {r.phone && (
@@ -610,7 +748,10 @@ function App({ stored }: { stored?: Packet }) {
             <div className="cards">
               {tab === "Overview" && (
                 <>
-                  <h3>Contact details</h3>
+                  <h3>
+                    <BookUser />
+                    Contact details
+                  </h3>
                   <section>
                     {info.map(
                       ([Icon, label, value]) =>
@@ -656,7 +797,10 @@ function App({ stored }: { stored?: Packet }) {
                   </section>
                   {reminder && (
                     <>
-                      <h3>Next reminder</h3>
+                      <h3>
+                        <CalendarDays />
+                        Next reminder
+                      </h3>
                       <section>{log(reminder)}</section>
                     </>
                   )}
@@ -665,6 +809,7 @@ function App({ stored }: { stored?: Packet }) {
               {tab !== "Activity" && (
                 <>
                   <h3>
+                    <NotebookPen />
                     Notes
                     <button className="link" onClick={() => popup("Note")}>
                       <Plus />
@@ -730,16 +875,86 @@ function App({ stored }: { stored?: Packet }) {
               )}
             </header>
             <fieldset disabled={busy}>
+              {modal === "Settings" && (
+                <>
+                  <button
+                    className="outline"
+                    type="button"
+                    onClick={async () => {
+                      wait(true);
+                      status("Checking GitHub Pages…");
+                      try {
+                        status(await updateApp());
+                      } catch {
+                        status(
+                          "Couldn’t update. Check your connection and retry.",
+                        );
+                      } finally {
+                        wait(false);
+                      }
+                    }}
+                  >
+                    <RefreshCw />
+                    Update app
+                  </button>
+                  <p role="status">
+                    {updateStatus ||
+                      "An available update will reload the app and lock your vault."}
+                  </p>
+                </>
+              )}
               {demo &&
                 ![
                   "Settings",
                   "Google setup",
                   "Get started",
                   "Circles",
+                  "Filters",
                 ].includes(modal) && (
                   <p>Demo only · Changes disappear on reload.</p>
                 )}
-              {modal === "Settings" ? (
+              {modal === "Filters" ? (
+                <>
+                  {["company", "city"].map((key) => (
+                    <label key={key}>
+                      {key}
+                      <select name={key} defaultValue={criteria[key] || ""}>
+                        <option value="">All</option>
+                        {[...new Set(people.map((p) => p[key]).filter(Boolean))]
+                          .sort()
+                          .map((v) => (
+                            <option key={v}>{v}</option>
+                          ))}
+                      </select>
+                    </label>
+                  ))}
+                  <label>
+                    Sort by
+                    <select name="sort" defaultValue={sort}>
+                      <option value="name">Name</option>
+                      <option value="company">Company</option>
+                      <option value="circles">Circle</option>
+                      <option value="last">
+                        {filter === filters[2] ? "Due date" : "Last contact"}
+                      </option>
+                    </select>
+                  </label>
+                  <label>
+                    Direction
+                    <select
+                      name="direction"
+                      defaultValue={desc ? "descending" : "ascending"}
+                    >
+                      <option value="ascending">Ascending</option>
+                      <option value="descending">Descending</option>
+                    </select>
+                  </label>
+                  <button className="primary">Apply filters</button>
+                  <button type="button" onClick={() => view(filter)}>
+                    Reset filters
+                  </button>
+                </>
+              ) : modal === "Settings" ? (
                 <>
                   {demo ? (
                     <>
@@ -1119,7 +1334,7 @@ if (navigator.locks)
     );
 else boot();
 if (import.meta.env.PROD && "serviceWorker" in navigator)
-  navigator.serviceWorker.register("./sw.js");
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
 document.addEventListener("gesturestart", (e) => e.preventDefault(), {
   passive: false,
 });

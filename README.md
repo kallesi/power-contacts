@@ -36,8 +36,8 @@ The client ID is saved per browser. To preconfigure a deployment, set VITE_GOOGL
 
 ## Development
 
-Use Node 24 and npm. Run `npm ci`, then `npm run dev`. Run `npm test` for merge and encryption tests. `npm run build` type-checks and generates a static site in dist, including a versioned offline worker. Serve that folder with `python -m http.server 4173 --directory dist`. With Python Playwright and Chromium installed, run `python tests/google.py` and `python tests/offline.py` against that server. Google responses are simulated.
+Use Node 24 and npm. Run `npm ci`, then `npm run dev`. Run `npm test` for merge and encryption tests. `npm run build` type-checks and generates a static site in dist, including a versioned offline worker. Serve that folder with `python -m http.server 4173 --directory dist`. With Python Playwright and Chromium installed, run `python tests/google.py` and `python tests/offline.py` against that server. Google responses are simulated. Run `python tests/layout.py` for responsive and filter checks. Run `python tests/update.py` to test an in-place release against a temporary server.
 
-Publish the contents of dist including .nojekyll to the root of the gh-pages branch. GitHub Pages is configured to serve that branch. Close all installed app windows and tabs to let an updated service worker activate.
+Publish the contents of dist including .nojekyll to the root of the gh-pages branch. GitHub Pages is configured to serve that branch. Choose **Settings → Update app** to check GitHub Pages and install a new version. Updating reloads the app and locks the vault. On older builds without this button, launch online, then close all Power Contacts windows and tabs and reopen.
 
 The previous Python desktop implementation remains available in [Git history](https://github.com/kallesi/power-contacts/tree/92b64ec). No legacy note syntax or pickle files are read.
