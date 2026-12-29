@@ -193,6 +193,8 @@ small {
 }
 .search input {
   flex: 1;
+}
+.app .search input:focus {
   outline: none;
 }
 .search input::placeholder {
