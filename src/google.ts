@@ -1,3 +1,5 @@
+import { buildUpdate, type GooglePerson } from "./googleContact";
+import { uniqueProfile } from "./shortcuts";
 import {
   change,
   merge,
@@ -5,13 +7,31 @@ import {
   seal,
   type Keys,
   type DB,
+  type Row,
+  rows,
   type Packet,
 } from "./data";
 const drive = "https://www.googleapis.com/drive/v3/files";
 const scope = "https://www.googleapis.com/auth/";
-let token = "",
-  expires = 0;
-export const online = () => !!token && Date.now() < expires;
+import {
+  type Session,
+  clearSession,
+  readSession,
+  storeSession,
+} from "./session";
+let session: Session | undefined;
+export const online = () =>
+  !!session && session.client === configured() && session.expires > Date.now();
+export async function resume(keys: Keys) {
+  session = await readSession(keys, configured(), localStorage.pcAccount);
+}
+export async function remember(keys: Keys) {
+  if (session && online()) await storeSession(keys, session);
+}
+export async function disconnect() {
+  session = undefined;
+  await clearSession();
+}
 export const configured = () =>
   localStorage.pcClient || import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 export function loadGoogle() {
@@ -22,7 +42,8 @@ export function loadGoogle() {
   script.onerror = () => script.remove();
   document.head.append(script);
 }
-export async function connect(contacts = false) {
+export async function connect() {
+  if (online() && session) return session;
   const oauth = (window as any).google?.accounts?.oauth2;
   if (!oauth) {
     loadGoogle();
@@ -34,11 +55,11 @@ export async function connect(contacts = false) {
     oauth
       .initTokenClient({
         client_id: configured(),
-        scope:
-          "openid email " +
-          scope +
-          "drive.appdata" +
-          (contacts ? " " + scope + "contacts.readonly" : ""),
+        scope: "openid email " + scope + "drive.appdata " + scope + "contacts",
+        prompt: localStorage.pcAccount ? "" : "select_account",
+        ...(localStorage.pcAccount
+          ? { login_hint: localStorage.pcAccount }
+          : {}),
         include_granted_scopes: false,
         callback: (r: any) => (r.error ? reject(Error(r.error)) : resolve(r)),
         error_callback: () =>
@@ -58,18 +79,30 @@ export async function connect(contacts = false) {
     (localStorage.pcAccount && sub !== localStorage.pcAccount)
   )
     throw Error("Choose the Google account linked to this vault.");
-  token = auth.access_token;
-  expires = Date.now() + 1000 * (auth.expires_in - 60);
-  return { sub, email };
+  const granted = new Set((auth.scope || "").split(" "));
+  if (!granted.has(scope + "contacts") || !granted.has(scope + "drive.appdata"))
+    throw Error("Allow both Contacts and Drive app storage to connect Google.");
+  session = {
+    token: auth.access_token,
+    expires: Date.now() + 1000 * (auth.expires_in - 60),
+    sub,
+    email,
+    client: configured(),
+  };
+  return session;
 }
 async function request(url: string, init: RequestInit = {}) {
-  if (!online()) throw Error("Reconnect Google to sync.");
+  if (!online() || !session) throw Error("Reconnect Google to sync.");
   const r = await fetch(url, {
     ...init,
-    headers: { Authorization: "Bearer " + token, ...init.headers },
+    headers: { Authorization: "Bearer " + session.token, ...init.headers },
   });
   if (!r.ok) {
-    if (r.status === 401) expires = 0;
+    if (r.status === 401) await disconnect();
+    if (r.status === 409 || r.status === 412)
+      throw Error(
+        "Google changed since this review. Reopen Save to Google to compare again.",
+      );
     throw Error(
       "Google API " + r.status + ". Check permissions and reconnect.",
     );
@@ -102,6 +135,7 @@ export async function reconcile(
   db: DB,
   keys: Keys,
   files: Awaited<ReturnType<typeof snapshots>>,
+  refreshPeople = false,
 ) {
   const name = "pc-v1-" + (localStorage.pcDevice ||= crypto.randomUUID());
   const own = files.find((f) => f.name === name);
@@ -111,6 +145,7 @@ export async function reconcile(
     if (f === own) prior = structuredClone(remote);
     merge(db, remote);
   }
+  if (refreshPeople) await importPeople(db);
   if (prior && JSON.stringify(prior) === JSON.stringify(db)) return;
   const url = "https://www.googleapis.com/upload/drive/v3/files";
   const data = JSON.stringify(await seal(keys, db));
@@ -144,11 +179,17 @@ export async function reconcile(
   }
 }
 export async function importPeople(db: DB) {
+  const linked = new Map(
+    rows(db)
+      .filter((p) => p.kind === "person" && p.googleResource)
+      .map((p) => [p.googleResource, p.id]),
+  );
   let page = "",
     count = 0;
   do {
     const params = new URLSearchParams({
-      personFields: "names,emailAddresses,phoneNumbers,organizations,addresses",
+      personFields:
+        "names,emailAddresses,phoneNumbers,organizations,addresses,urls",
       pageSize: "1000",
     });
     if (page) params.set("pageToken", page);
@@ -161,19 +202,90 @@ export async function importPeople(db: DB) {
         phone = p.phoneNumbers?.[0]?.value || "";
       const name = p.names?.[0]?.displayName || email || phone || org?.name;
       if (!name) continue;
-      const id = "google-" + p.resourceName;
-      change(db, id, {
-        kind: "person",
+      const id = linked.get(p.resourceName) || "google-" + p.resourceName;
+      const fresh: Row = {
         name,
         email,
         phone,
         company: org?.name || "",
         role: org?.title || "",
         city: p.addresses?.[0]?.city || "",
-      });
+      };
+      const next: Row = {
+        kind: "person",
+
+        importedPhone: phone,
+        canonicalPhone: p.phoneNumbers?.[0]?.canonicalForm || "",
+        googleProfile: uniqueProfile(
+          (p.urls || []).map((u: { value?: string }) => u.value || ""),
+        ),
+      };
+      // Preserve local edits until explicitly shared, even when reconnected.
+      for (const [field, value] of Object.entries(fresh)) {
+        const current = db[id]?.[field]?.[1];
+        const baseline = db[id]?.["google_" + field]?.[1];
+        if (current === undefined || current === baseline || field === "name")
+          next[field] = value;
+        next["google_" + field] = value;
+      }
+      change(db, id, next);
       count++;
     }
     page = r.nextPageToken;
   } while (page);
   return count;
+}
+
+const peopleApi = "https://people.googleapis.com/v1/";
+const contactFields =
+  "metadata,names,phoneNumbers,emailAddresses,organizations,addresses";
+export async function reviewGoogle(p: Row) {
+  const account = await connect();
+  const resource =
+    p.googleResource || (p.id.startsWith("google-") ? p.id.slice(7) : "");
+  if (resource && !/^people\/[\w-]+$/.test(resource))
+    throw Error("Invalid Google contact identifier.");
+  const before: GooglePerson = resource
+    ? await request(
+        peopleApi +
+          resource +
+          "?personFields=" +
+          contactFields +
+          "&sources=READ_SOURCE_TYPE_CONTACT",
+      )
+    : {};
+  if (resource && before.resourceName !== resource)
+    throw Error("Contact changed on Google. Reimport to check the link.");
+  return { before, email: account.email };
+}
+export async function writeGoogle(
+  p: Row,
+  before: GooglePerson,
+  selected: string[],
+) {
+  if (!online()) throw Error("Open Save to Google again to reconnect.");
+  const { patch, mask, fields } = buildUpdate(p, before, selected);
+  const url = before.resourceName
+    ? before.resourceName +
+      ":updateContact?updatePersonFields=" +
+      mask +
+      "&personFields=" +
+      contactFields
+    : "people:createContact?personFields=" + contactFields;
+  const updated: GooglePerson = await request(peopleApi + url, {
+    method: before.resourceName ? "PATCH" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  if (!updated.resourceName)
+    throw Error(
+      "Check Google Contacts before trying again. Google did not return the saved record.",
+    );
+  const local: Row = { googleResource: updated.resourceName };
+  for (const field of fields) local["google_" + field] = p[field];
+  if (fields.includes("name")) {
+    local.name = p.name;
+    local.localName = "";
+  }
+  return local;
 }

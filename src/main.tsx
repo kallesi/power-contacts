@@ -1,3 +1,6 @@
+import { changesFor, type GooglePerson } from "./googleContact";
+import { ContactName } from "./ContactName";
+import { profileUrl, linkedIn, whatsapp } from "./shortcuts";
 import { updateApp } from "./update";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -42,8 +45,23 @@ import {
 } from "lucide-react";
 import { sample, date } from "./sample";
 import { change, rows, type DB, type Row, type Packet } from "./data";
-import { loadGoogle, configured, online } from "./google";
-import { packet, save, unlock, sync, forget } from "./vault";
+import {
+  reviewGoogle,
+  writeGoogle,
+  disconnect,
+  loadGoogle,
+  configured,
+  online,
+} from "./google";
+import {
+  packet,
+  save,
+  unlock,
+  sync,
+  forget,
+  resumeGoogle,
+  rememberGoogle,
+} from "./vault";
 import "./style.css";
 import {
   Appearance,
@@ -126,11 +144,16 @@ function App({ stored }: { stored?: Packet }) {
     [tab, setTab] = useState("Overview"),
     [limit, more] = useState(80),
     [entry, setEntry] = useState<Row>({});
+  const [review, preview] = useState<{
+    before: GooglePerson;
+    email: string;
+  } | null>(null);
   const main = useRef<HTMLElement>(null);
   const touch = useRef<number | null>(null);
   const all = rows(db),
     people = all
       .filter((r) => r.kind === "person")
+      .map((r) => (r.localName ? { ...r, name: r.localName } : r))
       .sort((a, b) => a.name.localeCompare(b.name));
   const groups = [...new Set(people.flatMap(circles))].sort();
   const live = new Set(people.map((p) => p.id));
@@ -270,6 +293,7 @@ function App({ stored }: { stored?: Packet }) {
   }, []);
   useEffect(() => {
     if (
+      (!demo && client && localStorage.pcAccount) ||
       modal === "Settings" ||
       modal === "Get started" ||
       modal === "Google setup"
@@ -308,8 +332,10 @@ function App({ stored }: { stored?: Packet }) {
     fail("");
     try {
       let next = changes || structuredClone(db);
-      if (action === "unlock") next = await unlock(pass, stored);
-      else if (action === "local") {
+      if (action === "unlock") {
+        next = await unlock(pass, stored);
+        await resumeGoogle();
+      } else if (action === "local") {
         next = await unlock(pass);
         await save(next);
       } else if (action === "edit") {
@@ -323,9 +349,7 @@ function App({ stored }: { stored?: Packet }) {
         delete localStorage.pcDirty;
         delete localStorage.pcFailure;
         if (action !== "auto" || modal)
-          tell(
-            action === "import" ? "Google contacts refreshed" : "Drive synced",
-          );
+          tell(action === "auto" ? "Drive synced" : "Google synced");
       }
       setDB(next);
       if (action !== "edit" && demo) {
@@ -360,6 +384,37 @@ function App({ stored }: { stored?: Packet }) {
       v = Object.fromEntries(form) as Row;
     for (const k of Object.keys(v))
       if (!k.startsWith("pass")) v[k] = v[k].trim();
+    if (modal === "Save to Google") {
+      if (!review || busy) return;
+      wait(true);
+      fail("");
+      try {
+        const saved = await writeGoogle(
+          person,
+          review.before,
+          form.getAll("share").map(String),
+        );
+        const next = structuredClone(db);
+        change(next, person.id, saved);
+        setDB(next);
+        preview(null);
+        try {
+          await save(next);
+          localStorage.pcDirty = "1";
+        } catch {
+          throw Error(
+            "Google saved the contact but local storage failed. Check Google before retrying.",
+          );
+        }
+        popup("");
+        tell("Saved to Google Contacts");
+      } catch (e) {
+        fail(e instanceof Error ? e.message : "Google update failed.");
+      } finally {
+        wait(false);
+      }
+      return;
+    }
     if (modal === "Relationship profile") {
       await edit(person.id, v);
       return;
@@ -390,12 +445,15 @@ function App({ stored }: { stored?: Packet }) {
       return void perform(locked ? "unlock" : action, v.pass);
     }
     if (modal === "Edit contact" || modal === "New contact") {
-      if (!v.name) return fail("Enter a name.");
-      if (
-        v.LinkedIn &&
-        !/^https:\/\/([a-z]+\.)?linkedin\.com\/in\/[^\s]+$/i.test(v.LinkedIn)
-      )
-        return fail("Use a full https://www.linkedin.com/in/ profile link.");
+      if (modal === "New contact" && !v.name) return fail("Enter a name.");
+      if (v.LinkedIn) {
+        const url = profileUrl(v.LinkedIn);
+        if (!url)
+          return fail(
+            "Use a LinkedIn profile link such as linkedin.com/in/name.",
+          );
+        v.LinkedIn = url;
+      }
       const key = modal === "New contact" ? crypto.randomUUID() : person.id;
       if (await edit(key, { ...v, kind: "person" })) {
         view(filters[0]);
@@ -484,13 +542,34 @@ function App({ stored }: { stored?: Packet }) {
     </button>
   );
   const r = person;
+  const profile = r ? linkedIn(r, historyRows) : "";
+  const chat = r
+    ? whatsapp(r.phone) ||
+      (r.phone === r.importedPhone ? whatsapp(r.canonicalPhone) : "")
+    : "";
+  async function rename(value: string) {
+    const key = person.id;
+    const saved = await edit(
+      key,
+      key.startsWith("google-") || person.googleResource
+        ? { localName: value }
+        : { name: value },
+    );
+    if (saved) {
+      pick(key);
+      if (q) search("");
+      tell("Name updated");
+    }
+    return saved;
+  }
+
   const reminder = due.find((e) => e.person === r?.id);
   const info = r
     ? ([
         [Phone, "Phone", r.phone],
         [Mail, "Email", r.email],
         [MapPin, "Location", r.city],
-        [Link2, "LinkedIn", r.LinkedIn],
+        [Link2, "LinkedIn", profile],
       ] as const)
     : [];
   const isContact = modal === "New contact" || modal === "Edit contact";
@@ -547,7 +626,7 @@ function App({ stored }: { stored?: Packet }) {
       }
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          if (!locked) popup("");
+          if (!locked && !busy) popup("");
           if (!modal) show(false);
         }
       }}
@@ -584,7 +663,11 @@ function App({ stored }: { stored?: Packet }) {
           ) : (
             <button onClick={() => popup("Settings")}>
               {online() ? <Cloud /> : <CloudOff />}
-              {online() ? "Drive connected" : "Local vault"}
+              {online()
+                ? "Google connected"
+                : localStorage.pcAccount
+                  ? "Google linked"
+                  : "Local vault"}
             </button>
           )}
           {settings}
@@ -786,7 +869,7 @@ function App({ stored }: { stored?: Packet }) {
                   </button>
                   {!demo && (
                     <button className="link" onClick={() => popup("Settings")}>
-                      Google import
+                      Connect Google
                     </button>
                   )}
                 </div>
@@ -858,7 +941,7 @@ function App({ stored }: { stored?: Packet }) {
             <div className="identity">
               <Avatar r={r} />
               <div className="summary">
-                <h1>{r.name}</h1>
+                <ContactName name={r.name} save={rename} busy={busy} />
                 <p>{[r.role, r.company].filter(Boolean).join(" at ")}</p>
                 <div className="chips">
                   {circles(r).map((c) => (
@@ -882,6 +965,50 @@ function App({ stored }: { stored?: Packet }) {
                   <a href={"sms:" + r.phone}>
                     <MessageCircle />
                     Message
+                  </a>
+                )}
+                {chat && (
+                  <a
+                    href={chat}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="whatsapp"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M4.6 17.2A9.5 9.5 0 1 1 8 20.3L2 22z" />
+                      <path
+                        fill="currentColor"
+                        stroke="none"
+                        d="M8.2 6.7q.7-.5 1.2.2l1.2 2.7q.2.5-.9 1.5 1 2.2 3.5 3.2l1.2-1.3q.3-.3.8 0l2.2 1.1q.6.3.2 1.4c-.5 1.7-2.6 2-4.1 1.3-3.1-1.1-5.8-3.8-6.5-6.6q-.6-2 1.2-3.5"
+                      />
+                    </svg>
+                    WhatsApp
+                  </a>
+                )}
+                {profile && (
+                  <a
+                    className="linkedin"
+                    href={profile}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      stroke="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4q0-2 2-2ZM5 9.5h3V19H5zm1.5-4.6a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4ZM10 9.5h2.9v1.3c.7-1 1.6-1.6 3.1-1.6 2.5 0 3.4 1.6 3.4 4.3V19h-3v-5q0-2.1-1.6-2.1-1.8 0-1.8 2.3V19h-3z"
+                      />
+                    </svg>
+                    LinkedIn
                   </a>
                 )}
                 {r.email && (
@@ -922,6 +1049,32 @@ function App({ stored }: { stored?: Packet }) {
                   <h3>
                     <BookUser />
                     Contact details
+                    {!demo && client && localStorage.pcAccount && (
+                      <button
+                        className="link"
+                        disabled={busy}
+                        onClick={async () => {
+                          preview(null);
+                          popup("Save to Google");
+                          wait(true);
+                          try {
+                            preview(await reviewGoogle(r));
+                            await rememberGoogle();
+                          } catch (e) {
+                            fail(
+                              e instanceof Error
+                                ? e.message
+                                : "Unable to check Google Contacts.",
+                            );
+                          } finally {
+                            wait(false);
+                          }
+                        }}
+                      >
+                        <Cloud />
+                        Save to Google
+                      </button>
+                    )}
                   </h3>
                   <section>
                     {info.map(
@@ -1121,7 +1274,55 @@ function App({ stored }: { stored?: Packet }) {
                   ].includes(modal) && (
                     <p>Demo only · Changes disappear on reload.</p>
                   )}
-                {modal === "Filters" ? (
+                {modal === "Save to Google" ? (
+                  review && (
+                    <>
+                      <p>
+                        {review.before.resourceName
+                          ? "Update the linked contact"
+                          : "Create a new Google contact"}{" "}
+                        in {review.email}.
+                      </p>
+                      {changesFor(r, review.before).map((d) => (
+                        <label key={d.key} className="shareField">
+                          <input
+                            type="checkbox"
+                            name="share"
+                            defaultChecked
+                            value={d.key}
+                            onClick={(e) => {
+                              if (
+                                !review.before.resourceName &&
+                                d.key === "name"
+                              )
+                                e.preventDefault();
+                            }}
+                          />
+                          <span>
+                            <b>{d.label}</b>
+                            {d.before && <small>Google · {d.before}</small>}
+                            {d.value}
+                          </span>
+                        </label>
+                      ))}
+                      {changesFor(r, review.before).length ? (
+                        <>
+                          <p>
+                            Only checked details will be shared. Notes, activity
+                            and relationship data stay private.
+                          </p>
+                          <button className="primary">
+                            {review.before.resourceName
+                              ? "Update Google contact"
+                              : "Create Google contact"}
+                          </button>
+                        </>
+                      ) : (
+                        <p>No changes to send.</p>
+                      )}
+                    </>
+                  )
+                ) : modal === "Filters" ? (
                   <>
                     {["company", "city"].map((key) => (
                       <label key={key}>
@@ -1186,8 +1387,10 @@ function App({ stored }: { stored?: Packet }) {
                       <>
                         <p>
                           {online()
-                            ? "Connected to Google Drive"
-                            : "Saved on this device. Reconnect for sync."}
+                            ? "Connected to Google Contacts and Drive"
+                            : localStorage.pcAccount
+                              ? "Google linked. Sync to renew access."
+                              : "Saved on this device. Connect Google to sync."}
                         </p>
                         {localStorage.pcSynced && (
                           <p>
@@ -1206,29 +1409,34 @@ function App({ stored }: { stored?: Packet }) {
                             <button
                               className="primary"
                               type="button"
-                              onClick={() =>
-                                perform(
-                                  online() && localStorage.pcAccount
-                                    ? "auto"
-                                    : "connect",
-                                )
-                              }
+                              onClick={() => perform("connect")}
                             >
                               <Cloud />
-                              {online() && localStorage.pcAccount
+                              {localStorage.pcAccount
                                 ? "Sync now"
-                                : "Connect Google Drive"}
+                                : "Connect Google"}
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => perform("import")}
-                            >
-                              <RefreshCw />
-                              Import Google Contacts
-                            </button>
+                            {online() && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await disconnect();
+                                    tell("Google signed out on this device.");
+                                  } catch {
+                                    fail(
+                                      "Could not clear the saved Google session.",
+                                    );
+                                  }
+                                }}
+                              >
+                                Sign out of Google on this device
+                              </button>
+                            )}
                             <p>
-                              Read-only. Reimport refreshes primary details on
-                              linked contacts. Google notes are always skipped.
+                              One connection for Google Contacts and encrypted
+                              Drive storage. Sync refreshes contacts. Save to
+                              Google sends only the fields you review.
                             </p>
                           </>
                         )}
@@ -1378,6 +1586,11 @@ function App({ stored }: { stored?: Packet }) {
                       <>
                         {client ? (
                           <>
+                            <p>
+                              Connect once for Google Contacts and encrypted
+                              Drive storage. Your contacts will be imported
+                              automatically.
+                            </p>
                             <button value="create" className="primary">
                               <Cloud />
                               Continue with Google
@@ -1437,30 +1650,34 @@ function App({ stored }: { stored?: Packet }) {
                   </>
                 ) : isContact ? (
                   <>
-                    {fields.map((f) => (
-                      <label key={f}>
-                        {f}
-                        <input
-                          name={f}
-                          type={
-                            f === "email"
-                              ? "email"
-                              : f === "phone"
-                                ? "tel"
-                                : "text"
-                          }
-                          required={f === "name"}
-                          defaultValue={modal === "Edit contact" ? r[f] : ""}
-                          placeholder={
-                            f === "circles"
-                              ? "Friends, Work"
-                              : f === "LinkedIn"
-                                ? "https://www.linkedin.com/in/…"
-                                : ""
-                          }
-                        />
-                      </label>
-                    ))}
+                    {fields
+                      .filter((f) => f !== "name" || modal === "New contact")
+                      .map((f) => (
+                        <label key={f}>
+                          {f}
+                          <input
+                            name={f}
+                            type={
+                              f === "email"
+                                ? "email"
+                                : f === "phone"
+                                  ? "tel"
+                                  : "text"
+                            }
+                            required={f === "name"}
+                            defaultValue={modal === "Edit contact" ? r[f] : ""}
+                            placeholder={
+                              f === "phone"
+                                ? "+358 … (include country code for WhatsApp)"
+                                : f === "circles"
+                                  ? "Friends, Work"
+                                  : f === "LinkedIn"
+                                    ? "https://www.linkedin.com/in/…"
+                                    : ""
+                            }
+                          />
+                        </label>
+                      ))}
                     <button className="primary">Save contact</button>
                     {modal === "Edit contact" && (
                       <button

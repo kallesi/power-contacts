@@ -365,3 +365,108 @@ select option {
     background: currentColor;
   }
 }
+.summary .nameButton {
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 28px;
+  max-width: 100%;
+  margin: -2px -4px 0;
+  padding: 2px 4px;
+  overflow-wrap: anywhere;
+}
+.nameButton svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.nameButton:hover svg {
+  color: var(--blue);
+}
+.nameEditor {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nameEditor input {
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  background: var(--surface);
+  border: 1px solid var(--blue);
+  border-radius: 5px;
+  padding: 7px;
+}
+.nameEditor button {
+  flex: none;
+  padding: 7px;
+  min-height: 34px;
+}
+.nameEditor button:disabled {
+  opacity: 0.5;
+}
+.actions .whatsapp svg {
+  color: light-dark(#087f49, #59dc96);
+}
+.actions .linkedin svg {
+  color: light-dark(#0967bf, #78bcff);
+}
+.identity .actions:has(:nth-child(5)) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.identity .actions:has(:nth-child(5)) > * {
+  border: 1px solid var(--input);
+  border-radius: 5px;
+  min-height: 33px;
+}
+.identity .actions:has(:nth-child(5)):not(:has(:nth-child(6))) {
+  display: flex;
+  flex-wrap: wrap;
+}
+.identity .actions:has(:nth-child(5)):not(:has(:nth-child(6))) > * {
+  flex: 1 0 30%;
+}
+@media (max-width: 740px),
+  (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
+  .identity .actions:has(:nth-child(5)) > * {
+    border: none;
+    min-height: 44px;
+    flex-direction: row;
+    font-size: 12px;
+  }
+  .identity .actions:has(:nth-child(5)) svg {
+    width: 17px;
+    height: 17px;
+  }
+  .nameEditor button {
+    min-width: 36px;
+    min-height: 40px;
+  }
+}
+.shareField {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-transform: none;
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.shareField input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+.shareField b {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
