@@ -157,7 +157,18 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             if worker:
                 assert len(renewals)==1
                 assert 'opaque-device-ticket' not in p.evaluate('JSON.stringify(localStorage)')
+            else:
+                p.evaluate("() => {const now=Date.now; Date.now=()=>now()+7200000}")
+                click('Google connection settings')
+                p.get_by_text('Sign out of Google on this device',exact=True).wait_for()
+                p.get_by_title('Close').last.click()
+                click('Settings')
+                p.get_by_text('Google signed out on this device. Sync now',exact=False).wait_for()
+            p.get_by_text('Sign out of Google on this device',exact=True).wait_for()
+            if worker:
+                click('Google connection settings')
             click('Sign out of Google on this device')
+            p.get_by_text('Google signed out on this device. Your vault is unchanged.',exact=True).wait_for()
             p.reload()
             p.fill('input[name=pass]','example passphrase')
             click('Unlock')

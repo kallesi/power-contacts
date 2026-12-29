@@ -579,6 +579,26 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       </small>
     </div>
   );
+  const signOut = !demo && (localStorage.pcAccount || online()) && (
+    <button
+      type="button"
+      onClick={async () => {
+        wait(true);
+        fail("");
+        try {
+          await disconnect();
+          delete localStorage.pcFailure;
+          tell("Google signed out on this device. Your vault is unchanged.");
+        } catch {
+          fail("Could not clear the saved Google session.");
+        } finally {
+          wait(false);
+        }
+      }}
+    >
+      Sign out of Google on this device
+    </button>
+  );
   const setup = (
     <button
       type="button"
@@ -1454,7 +1474,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                               ? "Google connected · Automatic renewal enabled"
                               : "Connected to Google Contacts and Drive"
                             : localStorage.pcAccount
-                              ? "Google linked. Sync to renew access."
+                              ? "Google signed out on this device. Sync now to reconnect your linked account."
                               : "Saved on this device. Connect Google to sync."}
                         </p>
                         {localStorage.pcSynced && (
@@ -1481,23 +1501,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                                 ? "Sync now"
                                 : "Connect Google"}
                             </button>
-                            {online() && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  try {
-                                    await disconnect();
-                                    tell("Google signed out on this device.");
-                                  } catch {
-                                    fail(
-                                      "Could not clear the saved Google session.",
-                                    );
-                                  }
-                                }}
-                              >
-                                Sign out of Google on this device
-                              </button>
-                            )}
                             <p>
                               One connection for Google Contacts and encrypted
                               Drive storage. Sync refreshes contacts. Save to
@@ -1505,6 +1508,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                             </p>
                           </>
                         )}
+                        {signOut}
                         <button
                           type="button"
                           onClick={async () => {
@@ -1687,6 +1691,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       </a>
                     </p>
                     <button className="primary">Save client ID</button>
+                    {signOut}
                   </>
                 ) : locked || modal === "Get started" ? (
                   <>
