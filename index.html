@@ -6,14 +6,22 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#102b49" />
+    <meta name="theme-color" content="#0d2f54" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="manifest" href="./app.webmanifest" />
     <link rel="apple-touch-icon" href="./192.png" />
-    <link rel="icon" href="./192.png" />
+    <link rel="icon" href="./mark.svg" />
+    <script>
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.pcTheme || "System";
+      } catch {
+        document.documentElement.dataset.theme = "System";
+      }
+    </script>
     <title>Power Contacts</title>
-    <script type="module" crossorigin src="./assets/index-BUSXCv5u.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BA8mtc4O.css">
+    <script type="module" crossorigin src="./assets/index-B56fgRcj.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C6uRgzxC.css">
   </head>
   <body style="margin: 0">
     <div id="root"></div>
