@@ -1,3 +1,4 @@
+import { useMobileBack } from "./mobileBack";
 import { Warmth, heat, levels } from "./Warmth";
 import { DeleteContact } from "./DeleteContact";
 import { Picker, contacts } from "./Picker";
@@ -179,7 +180,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     email: string;
   } | null>(null);
   const main = useRef<HTMLElement>(null);
-  const touch = useRef<number | null>(null);
+
   const lastRefresh = useRef(0);
   const [latest, setLatest] = useState<Report>();
   const all = rows(db),
@@ -323,19 +324,20 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     collapse(false);
     select(s);
     show(true);
-    if (
-      matchMedia(
-        "(max-width:740px), (pointer:coarse) and (max-height:500px) and (max-width:960px)",
-      ).matches &&
-      !history.state?.detail
-    )
-      history.pushState({ detail: true }, "");
   }
-  useEffect(() => {
-    const back = () => show(false);
-    window.addEventListener("popstate", back);
-    return () => window.removeEventListener("popstate", back);
-  }, []);
+  function back() {
+    if (busy || locked) return;
+    if (modal) popup("");
+    else if (detail) show(false);
+    else if (page === "Network" && networkTab !== "Overview")
+      changeNetworkTab("Overview");
+    else if (page || filter !== filters[0]) view(filters[0]);
+  }
+  const swipe = useMobileBack(
+    !!(detail || page || filter !== filters[0] || (modal && !locked)),
+    back,
+    !busy && (!modal || preferences),
+  );
   useEffect(() => {
     if (
       (!demo && client && localStorage.pcAccount) ||
@@ -840,6 +842,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
               ? "wide"
               : "")
       }
+      {...swipe}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           if (!locked && !busy) popup("");
@@ -1144,35 +1147,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
           {settings}
         </div>
       </section>
-      <main
-        inert={!!modal}
-        ref={main}
-        onTouchStart={(e) => {
-          touch.current = e.touches[0].clientX;
-        }}
-        onTouchEnd={(e) => {
-          if (
-            detail &&
-            touch.current !== null &&
-            touch.current < 55 &&
-            e.changedTouches[0].clientX - touch.current > 85
-          ) {
-            if (history.state?.detail) history.back();
-            else show(false);
-          }
-          touch.current = null;
-        }}
-      >
+      <main inert={!!modal} ref={main}>
         {r ? (
           <div key={r.id} className="profile">
             <div className="cover">
-              <button
-                className="mobile"
-                title="Back"
-                onClick={() =>
-                  history.state?.detail ? history.back() : show(false)
-                }
-              >
+              <button className="mobile" title="Back" onClick={back}>
                 <ArrowLeft />
               </button>
               <strong>Contact record</strong>

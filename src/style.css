@@ -7,6 +7,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 :root {
+  overscroll-behavior-x: none;
   font:
     13px -apple-system,
     BlinkMacSystemFont,
@@ -834,6 +835,9 @@ aside {
     flex: none;
     padding-inline: 5px;
     font-weight: 600;
+  }
+  .opened main {
+    overflow-x: hidden;
   }
   .directory,
   .opened main {

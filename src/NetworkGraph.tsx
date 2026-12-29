@@ -194,7 +194,10 @@ export function NetworkGraph({
   const visible = filters.length ? filters : names.slice(0, 6);
   const relevant = people.filter(
     (p) =>
-      !filters.length ||
+      (!filters.length &&
+        (!names.length
+          ? graph.get(p.id)!.size > 0
+          : memberships.get(p.id)!.length > 0)) ||
       filters.some((g) => memberships.get(p.id)!.includes(g)),
   );
   const shared = pair
@@ -270,7 +273,8 @@ export function NetworkGraph({
     outer.forEach((p, i) =>
       place([p], orbit(home, 192, i, outer.length), 0, 1),
     );
-  } else if (!visible.length) place([...people].sort(byDegree), home, 164, 14);
+  } else if (!visible.length)
+    place([...relevant].sort(byDegree), home, 164, 14);
   else {
     for (const [i, c] of centers.entries()) {
       const rows = groups
@@ -289,14 +293,6 @@ export function NetworkGraph({
       );
     }
     if (pair) place(shared, home, 0, 5, true);
-    if (!filters.length) {
-      const extra = relevant
-        .filter((p) => !memberships.get(p.id)!.length)
-        .sort(byDegree);
-      extra
-        .slice(0, 6)
-        .forEach((p, i) => place([p], { x: 26, y: 110 + i * 52 }, 0, 1));
-    }
   }
   const edges = nodes.flatMap((p) =>
     Array.from(graph.get(p.id)!.keys())
@@ -391,7 +387,12 @@ export function NetworkGraph({
             </button>
           ))}
         </div>
-        <div className="mapScene" ref={scene}>
+        {!nodes.length && (
+          <p>
+            Add people to circles or record connections to build your graph.
+          </p>
+        )}
+        <div className="mapScene" hidden={!nodes.length} ref={scene}>
           <div className="mapTools">
             {selected && (
               <button title="Back to circles" onClick={() => person("")}>
@@ -574,7 +575,9 @@ export function NetworkGraph({
             ? selected.name + " · " + near?.size + " direct connections"
             : pair
               ? shared.length + " in both circles"
-              : "Select two circles to compare their members."}{" "}
+              : !names.length
+                ? "Search for anyone to explore their connections."
+                : "Select two circles to compare their members."}{" "}
           {count > nodes.length &&
             "Showing " +
               nodes.length +

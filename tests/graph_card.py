@@ -7,10 +7,20 @@ with sync_playwright() as pw:
     errors=[]
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.goto('http://localhost:4173/')
-    p.locator('nav').get_by_text('Network').click()
-    p.locator('.hubNav').get_by_text('Graph').click()
     def node(name):
         return p.get_by_role('button',name='Explore '+name,exact=True)
+    p.get_by_title("New contact").click()
+    p.fill("input[name=name]", "Unassigned Test")
+    p.get_by_text("Save contact", exact=True).click()
+    p.locator("nav").get_by_text("Network").click()
+    p.locator(".hubNav").get_by_text("Graph").click()
+    p.locator(".networkCanvas").wait_for()
+    assert node("Unassigned Test").count()==0
+    search=p.get_by_role("combobox",name="Find a person")
+    search.fill("Unassigned Test")
+    p.get_by_role("option").first.click()
+    node("Unassigned Test").wait_for()
+    p.get_by_title("Back to circles").click()
     amelia=node('Amelia Chen')
     amelia.hover()
     tip=p.get_by_role('tooltip')
