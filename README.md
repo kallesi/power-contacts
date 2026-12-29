@@ -27,7 +27,7 @@ When adding or editing a contact, set **Who is this person to me?** to a role su
 
 ## Contact shortcuts and Google updates
 
-Tap a profile name, phone number, email or location to change it. Use **Edit all details** for company, role, LinkedIn and circles. Click or tap outside the field, press Enter or select the check mark to save. Use Escape or × to cancel. A local rename does not change Google until you explicitly send it. Call and Message use the phone number. WhatsApp opens a chat using an international number with + or 00, or Google's normalized number. Account availability is not checked. LinkedIn uses the saved profile first, then a Google contact website, then an unambiguous profile URL in local fields or notes.
+Tap a profile name, phone number, email or location to change it. Use **Edit all details** for company, role, LinkedIn and circles. Click or tap outside the field, press Enter or select the check mark to save. Use Escape or × to cancel. A local rename does not change Google until you explicitly send it. Call uses the phone number. The WhatsApp shortcut appears only for an international number with + or 00, or Google's normalized number. Account availability is not checked. LinkedIn uses the saved profile first, then a Google contact website, then an unambiguous profile URL in local fields or notes.
 
 The Google account menu opens from the desktop Google button or **Settings → Google**. Choose **Google differences** to see contacts with local edits since the last Google sync. Amber labels show the last Google value. Red labels indicate both sides changed. Review these fields explicitly before sending them. Running **Sync now** refreshes the comparison and syncs the encrypted Drive vault.
 

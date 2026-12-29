@@ -1310,12 +1310,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     Call
                   </a>
                 )}
-                {r.phone && (
-                  <a href={"sms:" + r.phone}>
-                    <MessageCircle />
-                    Message
-                  </a>
-                )}
                 {chat && (
                   <a
                     href={chat}
