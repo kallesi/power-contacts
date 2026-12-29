@@ -1596,9 +1596,49 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       API.
                     </p>
                     <p>
-                      Under Google Auth Platform, set up the consent screen and
-                      add yourself as a test user. Create a Web application
-                      client with this authorized JavaScript origin.
+                      In Google Auth Platform, configure the consent screen. If
+                      you’re in Testing, add yourself as a test user.
+                    </p>
+                    <details className="verificationHelp">
+                      <summary>
+                        Seeing “Your app requires verification”?
+                      </summary>
+                      <p>
+                        Google treats Contacts read/write access as sensitive.
+                        The warning can appear even in production. If you’re the
+                        only user, you may qualify for Google’s{" "}
+                        <a
+                          href="https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification#personal-use"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          personal-use exception
+                        </a>
+                        .
+                      </p>
+                      <p>
+                        Check{" "}
+                        <a
+                          href="https://console.cloud.google.com/auth/audience"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Audience → Publishing status
+                        </a>
+                        . If it says <strong>In production</strong>, you’re
+                        already published.
+                      </p>
+                      <p>
+                        In <strong>Testing</strong>, external apps with Contacts
+                        access get refresh tokens that expire after seven days.
+                        For longer Cloudflare Worker sessions, choose{" "}
+                        <strong>Publish app</strong> when ready, then reconnect
+                        Google.
+                      </p>
+                    </details>
+                    <p>
+                      Create a Web application client with this authorized
+                      JavaScript origin.
                     </p>
                     <button
                       type="button"

@@ -489,3 +489,17 @@ select option {
 .info .nameEditor .primary {
   color: white;
 }
+.verificationHelp {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+.verificationHelp summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--blue);
+}
+.verificationHelp p {
+  margin: 9px 0 0;
+  line-height: 1.45;
+}
