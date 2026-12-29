@@ -141,6 +141,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     [desc, reverse] = useState(false),
     [criteria, refine] = useState<Row>({}),
     [collapsed, collapse] = useState(false),
+    [syncStatus, setSyncStatus] = useState(""),
     [updateStatus, status] = useState(""),
     [promptTab, promptStart] = useState(0),
     [modal, dialog] = useState(stored && !restored ? "Unlock" : ""),
@@ -244,6 +245,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     if (busy && s) return;
     fail("");
     if (s) tell("");
+    setSyncStatus("");
     dialog(s);
     setEntry({});
   }
@@ -336,6 +338,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   }, [db, modal, busy, demo]);
   async function perform(action: string, pass = "", changes?: DB) {
     if (busy) return;
+    const settingsSync = modal === "Settings" && action === "connect";
+    if (settingsSync) setSyncStatus("Syncing Google…");
     wait(true);
     fail("");
     try {
@@ -356,7 +360,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         next = await sync(next, pass, action);
         delete localStorage.pcDirty;
         delete localStorage.pcFailure;
-        if (action !== "auto" || modal)
+        if (settingsSync) setSyncStatus("Google synced");
+        else if (action !== "auto" || modal)
           tell(action === "auto" ? "Drive synced" : "Google synced");
       }
       if (pass && trusted) {
@@ -373,7 +378,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         view(filters[0]);
         navigator.storage?.persist?.().catch(() => {});
       }
-      if (action !== "auto" && modal) popup("");
+      if (action !== "auto" && modal && !settingsSync) popup("");
       return true;
     } catch (err) {
       const message =
@@ -382,6 +387,9 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         tell(message);
         localStorage.pcFailure = message;
         if (modal) fail(message);
+      } else if (settingsSync) {
+        setSyncStatus("");
+        fail(message);
       } else if (modal) fail(message);
       else tell(message);
       return false;
@@ -608,6 +616,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         fail("");
         try {
           await disconnect();
+          setSyncStatus("");
           delete localStorage.pcFailure;
           tell("Google signed out on this device. Your vault is unchanged.");
         } catch {
@@ -1495,7 +1504,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                           {localStorage.pcDirty && localStorage.pcAccount && (
                             <p>Local changes waiting to sync</p>
                           )}
-                          {localStorage.pcFailure && (
+                          {syncStatus && <p role="status">{syncStatus}</p>}
+                          {error && (
+                            <p className="danger" role="alert">
+                              {error}
+                            </p>
+                          )}
+                          {!error && !syncStatus && localStorage.pcFailure && (
                             <p className="danger">{localStorage.pcFailure}</p>
                           )}
                         </>
@@ -1981,8 +1996,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 )}
               </fieldset>
             )}
-            {busy && <p>Working…</p>}
-            {error && (
+            {busy && modal !== "Settings" && <p>Working…</p>}
+            {error && (modal !== "Settings" || demo) && (
               <p className="danger" role="alert">
                 {error}
               </p>

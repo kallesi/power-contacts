@@ -88,6 +88,13 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         p.wait_for_function('!!navigator.serviceWorker.controller')
         def click(s):
             p.get_by_text(s,exact=True).filter(visible=True).last.click()
+        def sync_in_settings(action):
+            click(action)
+            panel=p.get_by_role('dialog', name='Settings', exact=True)
+            panel.get_by_text('Google synced', exact=True).wait_for()
+            assert panel.locator('.authBadge').inner_text()=='Signed in'
+            panel.get_by_title('Close', exact=True).click()
+            panel.wait_for(state='hidden')
         click('Get started')
         click('Set up Google sync')
         p.fill('input[name=client]','123-foo.apps.googleusercontent.com')
@@ -113,8 +120,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             p.fill('[aria-label="Contact name"]','New Name')
             p.get_by_title('Save name').click()
             click('Settings')
-            click('Sync now')
-            p.locator('form').wait_for(state='hidden')
+            sync_in_settings('Sync now')
             assert p.locator('.nameButton').inner_text()=='New Name'
             assert p.locator('.whatsapp').get_attribute('href')=='https://wa.me/358409876543'
             click('Save to Google')
@@ -128,8 +134,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             click('Create Google contact')
             p.locator('form').wait_for(state='hidden')
             click('Settings')
-            click('Sync now')
-            p.locator('form').wait_for(state='hidden')
+            sync_in_settings('Sync now')
             assert p.locator('.line').count()==2
             assert writes==['PATCH','POST']
             assert len(grants)==1
@@ -150,8 +155,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
                 p.fill('input[name=pass]','example passphrase')
                 click('Unlock')
                 click('Settings')
-                click('Sync now')
-                p.locator('form').wait_for(state='hidden')
+                sync_in_settings('Sync now')
                 assert len(grants)==1
             click('Settings')
             assert p.locator('.authBadge').inner_text()=='Signed in'
@@ -174,8 +178,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             p.fill('input[name=pass]','example passphrase')
             click('Unlock')
             click('Settings')
-            click('Sign in with Google')
-            p.locator('form').wait_for(state='hidden')
+            sync_in_settings('Sign in with Google')
             assert len(grants)==2
         else:
             p.get_by_text('private note').wait_for()
