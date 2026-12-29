@@ -1308,6 +1308,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   <button
                     key={t}
                     className={t === tab ? "active" : ""}
+                    aria-current={t === tab ? "true" : undefined}
                     onClick={() => setTab(t)}
                   >
                     {t}

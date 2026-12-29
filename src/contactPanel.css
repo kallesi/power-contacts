@@ -16,13 +16,30 @@
   margin: 3px 0;
 }
 .profile .tabs {
-  padding-inline: var(--inset);
+  --tab-pad: 6px;
+  padding-inline: calc(var(--inset) - var(--tab-pad));
   justify-content: space-between;
-  gap: 12px;
+  gap: 0;
 }
 .profile .tabs button {
   flex: none;
-  padding: 11px 0;
+  position: relative;
+  padding: 11px var(--tab-pad);
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  transition: color 140ms ease;
+}
+.profile .tabs button:not(.active):is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+.profile .tabs button.active::after {
+  content: "";
+  position: absolute;
+  inset: auto 2px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: currentColor;
 }
 .profile .cards h3,
 .profile .cards section {
@@ -45,8 +62,8 @@
 }
 @container record (max-width: 359px) {
   .profile .tabs {
-    gap: 8px;
-    padding-inline: 10px;
+    --tab-pad: 4px;
+    padding-inline: 6px;
   }
   .profile .tabs button {
     font-size: 11px;
