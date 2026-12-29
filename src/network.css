@@ -453,7 +453,7 @@
     font-size: 13px;
     padding: 7px 4px;
   }
-  .workspace:not(.planner) header .primary {
+  .workspace:not(.planner):not(.circlesPage) header .primary {
     display: none;
   }
   .stats {

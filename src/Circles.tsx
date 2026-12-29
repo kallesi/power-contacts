@@ -1,0 +1,513 @@
+import { useState, useRef, type CSSProperties } from "react";
+import {
+  Layers,
+  Plus,
+  Check,
+  Pencil,
+  Trash2,
+  ArrowRight,
+  Users,
+  ChevronRight,
+  UserPlus,
+  Bell,
+  Clock3,
+} from "lucide-react";
+import { change, type DB, type Row } from "./data";
+import { date } from "./sample";
+import "./circles.css";
+
+export type Commit = (fn: (db: DB) => void) => Promise<boolean | undefined>;
+export const palette = [
+  "#7055be",
+  "#c16c26",
+  "#078774",
+  "#286ec9",
+  "#c44e70",
+  "#587490",
+  "#1389ac",
+  "#8849a4",
+];
+export const circles = (p: Row) =>
+  Array.from(
+    new Set(
+      (p.circles || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  );
+const canonical = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+export function circleIndex(all: Row[]) {
+  const names = new Set<string>(),
+    colors = new Map<string, string>();
+  for (const p of all) {
+    if (p.kind === "circle") {
+      names.add(p.name);
+      colors.set(p.name, p.color);
+    }
+    if (p.kind === "person" && !p.archived)
+      for (const c of circles(p)) names.add(c);
+  }
+  const groups = Array.from(names).sort((a, b) => a.localeCompare(b));
+  groups.forEach((g, i) => {
+    if (!colors.has(g)) colors.set(g, palette[i % palette.length]);
+  });
+  return { groups, tint: (g: string) => colors.get(g) || "#64748b" };
+}
+// Older vaults store only memberships. Keep empty circles and their colors
+// when the last person leaves or an alphabetically earlier circle is added.
+export function retainCircles(
+  db: DB,
+  all: Row[],
+  extra: string[] = [],
+  skip = "",
+) {
+  const { groups, tint } = circleIndex(all);
+  const known = new Set(
+    all.filter((r) => r.kind === "circle").map((r) => r.name),
+  );
+  const names = new Set([...groups, ...extra]);
+  let next = groups.length;
+  for (const name of names) {
+    if (known.has(name) || name === skip) continue;
+    const base = "circle-" + name;
+    const color = groups.includes(name)
+      ? tint(name)
+      : palette[next++ % palette.length];
+    change(db, db[base] ? crypto.randomUUID() : base, {
+      kind: "circle",
+      name,
+      color,
+    });
+  }
+}
+type Index = ReturnType<typeof circleIndex>;
+const colorStyle = (color: string) => ({ "--circle": color }) as CSSProperties;
+
+export function CirclePicker({
+  groups,
+  tint,
+  initial,
+}: { initial: string[] } & Index) {
+  const [chosen, set] = useState(initial),
+    [draft, input] = useState("");
+  const names = Array.from(new Set([...groups, ...chosen]));
+  const typed = draft
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => names.find((n) => canonical(n) === canonical(s)) || s);
+  const values = Array.from(
+    new Map([...typed, ...chosen].map((g) => [canonical(g), g])).values(),
+  );
+  function add() {
+    set(values);
+    input("");
+  }
+  return (
+    <div className="circlePicker">
+      <small>Circles</small>
+      <input type="hidden" name="circles" value={values.join(", ")} />
+      <div className="circleChoices">
+        {names.map((g) => (
+          <button
+            type="button"
+            key={g}
+            aria-pressed={chosen.includes(g)}
+            style={colorStyle(tint(g))}
+            onClick={() =>
+              set(
+                chosen.includes(g)
+                  ? chosen.filter((x) => x !== g)
+                  : [...chosen, g],
+              )
+            }
+          >
+            <i />
+            {g}
+            {chosen.includes(g) && <Check />}
+          </button>
+        ))}
+      </div>
+      <div className="circleAdd">
+        <input
+          aria-label="New circle"
+          placeholder="Add a circle…"
+          value={draft}
+          onChange={(e) => input(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+        />
+        <button
+          type="button"
+          title="Add circle"
+          disabled={!draft.trim()}
+          onClick={add}
+        >
+          <Plus />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type Props = Index & {
+  people: Row[];
+  all: Row[];
+  last: Map<string, string>;
+  due: (p: Row) => boolean;
+  view: (filter: string) => void;
+  visit: (id: string) => void;
+  commit: Commit;
+  busy: boolean;
+};
+export function Circles({
+  groups,
+  tint,
+  people,
+  all,
+  last,
+  due,
+  visit,
+  view,
+  commit,
+  busy,
+}: Props) {
+  const [selected, pick] = useState(groups[0] || ""),
+    [mode, edit] = useState(""),
+    [draft, type] = useState(""),
+    [color, paint] = useState(palette[0]),
+    [query, search] = useState(""),
+    [limit, more] = useState(40),
+    [chosen, set] = useState<string[]>([]);
+  const rosterRef = useRef<HTMLElement>(null);
+  function reveal() {
+    if (matchMedia("(max-width:740px)").matches)
+      requestAnimationFrame(() =>
+        rosterRef.current?.scrollIntoView({ block: "start" }),
+      );
+  }
+  const current = groups.includes(selected) ? selected : groups[0] || "";
+  const since = date(-29),
+    unassigned = people.filter((p) => !circles(p).length);
+  const index = new Map(groups.map((g) => [g, [] as Row[]]));
+  for (const p of people) for (const g of circles(p)) index.get(g)?.push(p);
+  const stats = groups
+    .map((name) => {
+      const members = index.get(name)!;
+      return {
+        name,
+        members,
+        active: members.filter((p) => (last.get(p.id) || "") >= since).length,
+      };
+    })
+    .sort((a, b) => b.members.length - a.members.length);
+  const members = index.get(current) || [];
+  const largest = Math.max(1, stats[0]?.members.length || 0);
+  const metadata = all.find((p) => p.kind === "circle" && p.name === current);
+  const conflict = groups.some(
+    (g) =>
+      (mode === "new" || g !== current) && canonical(g) === canonical(draft),
+  );
+  function reset(g: string) {
+    pick(g);
+    edit("");
+    search("");
+    more(40);
+  }
+  function start(action: string) {
+    reveal();
+    edit(action);
+    type(action === "new" ? "" : current);
+    paint(
+      action === "new"
+        ? palette[groups.length % palette.length]
+        : tint(current),
+    );
+    search("");
+    more(40);
+    set(members.map((p) => p.id));
+  }
+  async function save(remove = false) {
+    if (
+      remove &&
+      !confirm(
+        "Remove this circle from all its members? Contacts and their history will stay.",
+      )
+    )
+      return;
+    const name = draft.trim();
+    const ok = await commit((db) => {
+      retainCircles(db, all, [], mode === "rename" ? current : "");
+      if (mode === "members") {
+        const ids = new Set(chosen);
+        for (const p of people) {
+          const list = circles(p);
+          if (ids.has(p.id) !== list.includes(current))
+            change(db, p.id, {
+              circles: (ids.has(p.id)
+                ? [...list, current]
+                : list.filter((g) => g !== current)
+              ).join(", "),
+            });
+        }
+        return;
+      }
+      if (remove) {
+        if (metadata) change(db, metadata.id, { deleted: "yes" });
+      } else
+        change(
+          db,
+          mode === "new" || !metadata ? crypto.randomUUID() : metadata.id,
+          { kind: "circle", name, color },
+        );
+      if (mode !== "new")
+        for (const p of all) {
+          if (p.kind !== "person" || !circles(p).includes(current)) continue;
+          change(db, p.id, {
+            circles: circles(p)
+              .map((g) => (g === current ? (remove ? "" : name) : g))
+              .filter(Boolean)
+              .join(", "),
+          });
+        }
+    });
+    if (ok) reset(remove ? "" : name);
+  }
+  const roster = (mode === "members" ? people : members).filter((p) =>
+    (p.name + " " + (p.company || "") + " " + (p.email || ""))
+      .toLowerCase()
+      .includes(query.toLowerCase()),
+  );
+  return (
+    <div className="workspace circlesPage">
+      <header>
+        <h1>
+          <Layers />
+          Circles
+        </h1>
+        <button className="primary" onClick={() => start("new")}>
+          <Plus />
+          New circle
+        </button>
+      </header>
+      <div className="circleShortcuts">
+        <button onClick={() => view("Unassigned")}>
+          <Users />
+          {unassigned.length} unassigned
+        </button>
+        <button onClick={() => view("Reconnect")}>
+          <Clock3 />
+          Reconnect
+        </button>
+        <button onClick={() => view("Reminders")}>
+          <Bell />
+          Reminders
+        </button>
+      </div>
+      <div className="circleLayout">
+        <section className="tile circleChart">
+          <h3>Circle size &amp; reach</h3>
+          <p>
+            Solid color shows people reached in the last 30 days. Each bar
+            includes all members.
+          </p>
+          {stats.map(({ name, members, active }) => (
+            <button
+              key={name}
+              style={colorStyle(tint(name))}
+              aria-pressed={current === name && mode !== "new"}
+              onClick={() => {
+                reset(name);
+                reveal();
+              }}
+            >
+              <b>{name}</b>
+              <span>
+                {active} / {members.length}
+              </span>
+              <div className="barTrack">
+                <div style={{ width: (100 * members.length) / largest + "%" }}>
+                  <i
+                    style={{
+                      width: (100 * active) / (members.length || 1) + "%",
+                    }}
+                  />
+                </div>
+              </div>
+            </button>
+          ))}
+          {!groups.length && (
+            <p>Create a circle for family, mentors or a community.</p>
+          )}
+          <small>
+            {people.filter((p) => circles(p).length > 1).length} people belong
+            to multiple circles.
+          </small>
+        </section>
+        <section
+          ref={rosterRef}
+          className="tile circleRoster"
+          style={colorStyle(tint(current))}
+        >
+          {mode === "new" || mode === "rename" ? (
+            <>
+              <h3>{mode === "new" ? "New circle" : "Edit circle"}</h3>
+              <input
+                autoFocus
+                aria-label="Circle name"
+                placeholder="Circle name"
+                maxLength={48}
+                value={draft}
+                onChange={(e) => type(e.target.value)}
+              />
+              <div className="swatches">
+                {palette.map((c, i) => (
+                  <button
+                    key={c}
+                    title={"Color " + (i + 1)}
+                    style={{ background: c }}
+                    aria-pressed={color === c}
+                    onClick={() => paint(c)}
+                  >
+                    {color === c && <Check />}
+                  </button>
+                ))}
+              </div>
+              {conflict && <p>That circle already exists.</p>}
+              {draft.includes(",") && <p>Use a name without commas.</p>}
+              <div className="circleControls">
+                <button
+                  className="primary"
+                  disabled={
+                    busy || !draft.trim() || draft.includes(",") || conflict
+                  }
+                  onClick={() => save()}
+                >
+                  Save circle
+                </button>
+                <button onClick={() => reset(current)}>Cancel</button>
+              </div>
+              {mode === "rename" && (
+                <button
+                  disabled={busy}
+                  className="danger"
+                  onClick={() => save(true)}
+                >
+                  <Trash2 />
+                  Remove circle
+                </button>
+              )}
+            </>
+          ) : current ? (
+            <>
+              <h3>
+                <i />
+                {current}
+                <button title="Edit circle" onClick={() => start("rename")}>
+                  <Pencil />
+                </button>
+              </h3>
+              <p>
+                {members.length} members · {members.filter(due).length} due for
+                a check-in
+              </p>
+              <div className="circleControls">
+                {mode === "members" ? (
+                  <>
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => save()}
+                    >
+                      Save members ({chosen.length})
+                    </button>
+                    <button onClick={() => reset(current)}>Cancel</button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      className="primary"
+                      onClick={() => start("members")}
+                    >
+                      <UserPlus />
+                      Manage members
+                    </button>
+                    <button
+                      className="link"
+                      onClick={() => view("● " + current)}
+                    >
+                      View list <ArrowRight />
+                    </button>
+                  </>
+                )}
+              </div>
+              <input
+                type="search"
+                placeholder="Search people"
+                aria-label="Search circle members"
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  more(40);
+                }}
+              />
+              {roster.slice(0, limit).map((p) => (
+                <button
+                  className="circleMember"
+                  key={p.id}
+                  aria-pressed={
+                    mode === "members" ? chosen.includes(p.id) : undefined
+                  }
+                  onClick={() =>
+                    mode === "members"
+                      ? set(
+                          chosen.includes(p.id)
+                            ? chosen.filter((id) => id !== p.id)
+                            : [...chosen, p.id],
+                        )
+                      : visit(p.id)
+                  }
+                >
+                  <span>{p.name[0]}</span>
+                  <div>
+                    <b>{p.name}</b>
+                    <small>{p.company || p.email || " "}</small>
+                  </div>
+                  {mode === "members" ? (
+                    chosen.includes(p.id) ? (
+                      <Check />
+                    ) : (
+                      <Plus />
+                    )
+                  ) : (
+                    <>
+                      {due(p) && <small>Due</small>}
+                      <ChevronRight />
+                    </>
+                  )}
+                </button>
+              ))}
+              {roster.length > limit && (
+                <button onClick={() => more(limit + 40)}>Show more</button>
+              )}
+              {!roster.length && (
+                <p>
+                  {query
+                    ? "No matches."
+                    : "Use Manage members to add contacts."}
+                </p>
+              )}
+            </>
+          ) : (
+            <p>Choose New circle to begin.</p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

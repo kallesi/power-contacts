@@ -1,3 +1,19 @@
+import {
+  Circles,
+  CirclePicker,
+  circleIndex,
+  retainCircles,
+  circles,
+  type Commit,
+} from "./Circles";
+import { SyncCenter } from "./SyncCenter";
+import {
+  differences as fieldChanges,
+  lastReport,
+  display,
+  type Report,
+} from "./reconciliation";
+const centerTitle = "Sync & reconciliation";
 import { DetailField } from "./DetailField";
 import { parseWorker, workerUrl } from "./renewal";
 import {
@@ -24,7 +40,6 @@ import {
   CalendarDays,
   NotebookPen,
   Grip,
-  Star,
   Search,
   Plus,
   Settings,
@@ -89,8 +104,8 @@ import { interaction, shift } from "./metrics";
 
 import "./theme.css";
 import "./hub.css";
-const filters = ["All contacts", "Favorites", "Reminders", "Reconnect"];
-const icons = [Users, Star, Bell, Clock3];
+const filters = ["All contacts", "Unassigned", "Reminders", "Reconnect"];
+const icons = [Users, Layers, Bell, Clock3];
 const colors = [
   "#7155b1",
   "#b0642c",
@@ -109,11 +124,6 @@ const fields = [
   "circles",
   "LinkedIn",
 ];
-const circles = (r: Row) =>
-  r.circles
-    ?.split(",")
-    .map((s) => s.trim())
-    .filter(Boolean) || [];
 const format = (s: string) =>
   new Date(s + "T12:00").toLocaleDateString("en-US", {
     month: "short",
@@ -165,12 +175,15 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   } | null>(null);
   const main = useRef<HTMLElement>(null);
   const touch = useRef<number | null>(null);
+  const lastRefresh = useRef(0);
+  const [latest, setLatest] = useState<Report>();
   const all = rows(db),
     people = all
-      .filter((r) => r.kind === "person")
+      .filter((r) => r.kind === "person" && !r.archived)
       .map((r) => (r.localName ? { ...r, name: r.localName } : r))
       .sort((a, b) => a.name.localeCompare(b.name));
-  const groups = [...new Set(people.flatMap(circles))].sort();
+  const circleData = circleIndex(all);
+  const { groups, tint: circleColor } = circleData;
   const live = new Set(people.map((p) => p.id));
   const today = date();
   const events = all
@@ -192,12 +205,12 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   const byDate = filter === filters[2] ? nextDue : last;
   const differences = "Google differences";
   const hasDifferences = (p: Row) =>
-    Object.keys(labels).some((key) => difference(p, key));
+    !p.missing && Object.keys(labels).some((key) => difference(p, key));
   const list = people.filter(
     (r) =>
       (filter === filters[0] ||
         (filter === differences && hasDifferences(r)) ||
-        (filter === filters[1] && r.star) ||
+        (filter === filters[1] && !circles(r).length) ||
         (filter === filters[2] && pending.has(r.id)) ||
         (filter === filters[3] && reconnect(r)) ||
         (filter.startsWith("● ") && circles(r).includes(filter.slice(2)))) &&
@@ -251,12 +264,22 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   const person = list.find((r) => r.id === id) || list[0];
   const historyRows = events.filter((e) => e.person === person?.id);
   const locked = modal === "Unlock";
+  const inCenter = modal === centerTitle;
   const quickGoogle = modal === "Google account";
   const preferences = modal === "Settings" || quickGoogle;
   const linked = quickGoogle
     ? people.filter((p) => p.googleResource || p.id.startsWith("google-"))
     : [];
 
+  const reviewItems = preferences || inCenter ? fieldChanges(all) : [];
+  const conflicts = reviewItems.filter(
+    ({ person, key }) => person["conflict_" + key],
+  ).length;
+  const duplicates = all.filter(
+    (p) => p.kind === "candidate" && !p.missing,
+  ).length;
+  const missing = people.filter((p) => p.missing).length;
+  const attention = conflicts + duplicates + missing;
   function popup(s: string, initial = 0) {
     promptStart(initial);
     if (busy && s) return;
@@ -323,6 +346,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     if (
       (!demo && client && localStorage.pcAccount) ||
       preferences ||
+      inCenter ||
       modal === "Get started" ||
       modal === "Google setup"
     )
@@ -336,27 +360,34 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     if (busy || demo || modal || !online() || !localStorage.pcAccount) return;
     const run = () => {
       if (
-        document.visibilityState === "visible" &&
-        navigator.onLine &&
-        online()
+        document.visibilityState !== "visible" ||
+        !navigator.onLine ||
+        !online() ||
+        document.querySelector(".nameEditor")
       )
-        void perform("auto");
+        return;
+      const refresh = Date.now() - lastRefresh.current > 60000;
+      if (refresh) lastRefresh.current = Date.now();
+      void perform(refresh ? "refresh" : "auto");
     };
-    const timer = setTimeout(
-      run,
-      localStorage.pcDirty && !localStorage.pcFailure ? 4000 : 180000,
-    );
+    const timer =
+      !lastRefresh.current || (localStorage.pcDirty && !localStorage.pcFailure)
+        ? setTimeout(run, !lastRefresh.current ? 1200 : 4000)
+        : undefined;
+    const interval = setInterval(run, 180000);
     window.addEventListener("online", run);
     document.addEventListener("visibilitychange", run);
     return () => {
       clearTimeout(timer);
+      clearInterval(interval);
       window.removeEventListener("online", run);
       document.removeEventListener("visibilitychange", run);
     };
   }, [db, modal, busy, demo]);
   async function perform(action: string, pass = "", changes?: DB) {
     if (busy) return;
-    const settingsSync = preferences && action === "connect";
+    const settingsSync = (preferences || inCenter) && action === "connect";
+    const automatic = action === "auto" || action === "refresh";
     if (settingsSync) setSyncStatus("Syncing Google…");
     wait(true);
     fail("");
@@ -368,18 +399,42 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       } else if (action === "local") {
         next = await unlock(pass);
         await save(next);
-      } else if (action === "edit") {
+      } else if (action === "edit" || action === "resolve") {
         if (!demo) {
           await save(next);
           localStorage.pcDirty = "1";
           delete localStorage.pcFailure;
         }
       } else {
-        next = await sync(next, pass, action);
+        const result = await sync(next, pass, action);
+        next = result.db;
+        if (result.report) {
+          setLatest(result.report);
+          lastRefresh.current = Date.now();
+          const { added, updated, removed, duplicates } = result.report;
+          if (
+            automatic &&
+            (added.length ||
+              updated.length ||
+              removed.length ||
+              duplicates.length)
+          )
+            tell(
+              "Google · " +
+                added.length +
+                " new · " +
+                updated.length +
+                " updated · " +
+                removed.length +
+                " missing · " +
+                duplicates.length +
+                " possible duplicates",
+            );
+        }
         delete localStorage.pcDirty;
         delete localStorage.pcFailure;
         if (settingsSync) setSyncStatus("Google synced");
-        else if (action !== "auto" || modal)
+        else if (!automatic || modal)
           tell(action === "auto" ? "Drive synced" : "Google synced");
       }
       if (pass && trusted) {
@@ -391,17 +446,18 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         }
       }
       setDB(next);
-      if (action !== "edit" && demo) {
+      if (action !== "edit" && action !== "resolve" && demo) {
         setDemo(false);
         view(filters[0]);
         navigator.storage?.persist?.().catch(() => {});
       }
-      if (action !== "auto" && modal && !settingsSync) popup("");
+      if (!automatic && modal && !settingsSync && action !== "resolve")
+        popup("");
       return true;
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Could not save changes";
-      if (action === "auto") {
+      if (automatic) {
         tell(message);
         localStorage.pcFailure = message;
         if (modal) fail(message);
@@ -417,8 +473,22 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   }
   async function edit(key: string, data: Row) {
     const next = structuredClone(db);
+    if (data.circles !== undefined) retainCircles(next, all, circles(data));
     change(next, key, data);
     return perform("edit", "", next);
+  }
+  async function showGoogleReview(p: Row) {
+    preview(null);
+    popup("Save to Google");
+    wait(true);
+    try {
+      preview(await reviewGoogle(p));
+      await rememberGoogle();
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Unable to check Google Contacts.");
+    } finally {
+      wait(false);
+    }
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -469,7 +539,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       popup("");
       return;
     }
-    if (preferences || modal === "Lists") return;
+    if (preferences || inCenter || modal === "Lists") return;
     const action =
       (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "";
     if (modal === "Google setup") {
@@ -589,14 +659,14 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       <ChevronRight />
     </button>
   );
-  const circleButtons = groups.map((c, i) => (
+  const circleButtons = groups.map((c) => (
     <button
       type="button"
       key={c}
       className={filter === "● " + c ? "on" : ""}
       onClick={() => view("● " + c)}
     >
-      <i style={{ background: colors[i % 6] }} />
+      <i style={{ background: circleColor(c) }} />
       {c}
     </button>
   ));
@@ -656,7 +726,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       {client ? "Google connection settings" : "Set up Google OAuth"}
     </button>
   );
+  const commit: Commit = async (update) => {
+    const next = structuredClone(db);
+    update(next);
+    return perform("resolve", "", next);
+  };
   const networkProps = {
+    commit,
     all,
     busy,
     save: edit,
@@ -837,17 +913,29 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         </button>
         {nav(0)}
         {pages}
-        {[1, 2, 3].map(nav)}
+        {[2, 3].map(nav)}
         <button
-          className={filter.startsWith("● ") ? "on" : ""}
-          onClick={() => popup("Lists")}
+          className={page === "Circles" || filter.startsWith("● ") ? "on" : ""}
+          onClick={() => route("Circles")}
         >
           <Layers />
           Circles
         </button>
       </nav>
       <section inert={!!modal} className="directory">
-        {page === "Calendar" ? (
+        {page === "Circles" ? (
+          <Circles
+            {...circleData}
+            all={all}
+            people={people}
+            last={last}
+            due={reconnect}
+            view={view}
+            visit={openPerson}
+            busy={busy}
+            commit={commit}
+          />
+        ) : page === "Calendar" ? (
           <Calendar
             day={day}
             pick={pickDay}
@@ -937,12 +1025,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   "last",
                   filter === filters[2] ? "Due date" : "Last contact",
                 )}
-                <span />
               </div>
               {list.slice(0, limit).map((p) => {
                 const when = byDate.get(p.id);
                 const group = circles(p)[0];
-                const tint = colors[groups.indexOf(group) % 6];
+                const tint = circleColor(group);
                 return (
                   <div
                     key={p.id}
@@ -986,13 +1073,6 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                         {when ? format(when) : "—"}
                       </span>
                     </button>
-                    <button
-                      className="fav"
-                      title={(p.star ? "Unfavorite " : "Favorite ") + p.name}
-                      onClick={() => edit(p.id, { star: p.star ? "" : "yes" })}
-                    >
-                      <Star className={p.star ? "gold" : ""} />
-                    </button>
                   </div>
                 );
               })}
@@ -1027,9 +1107,12 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         <div className="mobile bar">
           {nav(0)}
           {pages}
-          <button onClick={() => popup("Lists")}>
+          <button
+            className={page === "Circles" ? "on" : ""}
+            onClick={() => route("Circles")}
+          >
             <Layers />
-            Lists
+            Circles
           </button>
           {settings}
         </div>
@@ -1074,12 +1157,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 <Plus />
                 Log interaction
               </button>
-              <button
-                title="Favorite"
-                onClick={() => edit(r.id, { star: r.star ? "" : "yes" })}
-              >
-                <Star className={r.star ? "gold" : ""} />
-              </button>
+
               <button onClick={() => popup("Edit contact")}>
                 <Pencil />
                 Edit
@@ -1101,9 +1179,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 <div className="chips">
                   {circles(r).map((c) => (
                     <button key={c} onClick={() => view("● " + c)}>
-                      <i
-                        style={{ background: colors[groups.indexOf(c) % 6] }}
-                      />
+                      <i style={{ background: circleColor(c) }} />
                       {c}
                     </button>
                   ))}
@@ -1211,30 +1287,22 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       <button
                         className="link"
                         disabled={busy}
-                        onClick={async () => {
-                          preview(null);
-                          popup("Save to Google");
-                          wait(true);
-                          try {
-                            preview(await reviewGoogle(r));
-                            await rememberGoogle();
-                          } catch (e) {
-                            fail(
-                              e instanceof Error
-                                ? e.message
-                                : "Unable to check Google Contacts.",
-                            );
-                          } finally {
-                            wait(false);
-                          }
-                        }}
+                        onClick={() => showGoogleReview(r)}
                       >
                         <Cloud />
-                        Save to Google
+                        {r.missing ? "Recreate on Google" : "Save to Google"}
                       </button>
                     )}
                   </h3>
                   <section>
+                    {r.missing && (
+                      <button
+                        className="link"
+                        onClick={() => popup(centerTitle)}
+                      >
+                        Missing from Google · Review options
+                      </button>
+                    )}
                     {(
                       [
                         [Phone, "Phone", "phone", "tel"],
@@ -1373,9 +1441,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
             className={
               modal === "Relationship profile"
                 ? "profileForm"
-                : preferences
-                  ? "preferences"
-                  : ""
+                : inCenter
+                  ? "syncCenter"
+                  : preferences
+                    ? "preferences"
+                    : ""
             }
             key={modal}
             onSubmit={submit}
@@ -1416,7 +1486,23 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   ].includes(modal) && (
                     <p>Demo only · Changes disappear on reload.</p>
                   )}
-                {modal === "Save to Google" ? (
+                {inCenter ? (
+                  <SyncCenter
+                    key={localStorage.pcContactsChecked}
+                    people={all}
+                    items={reviewItems}
+                    report={lastReport(db)}
+                    connected={!!account}
+                    message={syncStatus}
+                    sync={() => perform("connect")}
+                    visit={openPerson}
+                    recreate={(p) => {
+                      openPerson(p.id);
+                      void showGoogleReview({ ...p, name: display(p) });
+                    }}
+                    commit={commit}
+                  />
+                ) : modal === "Save to Google" ? (
                   review && (
                     <>
                       <p>
@@ -1589,6 +1675,14 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                             <p>Vault changes waiting for Drive sync</p>
                           )}
                           {syncStatus && <p role="status">{syncStatus}</p>}
+                          {latest && (
+                            <p>
+                              {latest.added.length} new ·{" "}
+                              {latest.updated.length} updated · {conflicts}{" "}
+                              conflicts · {duplicates} possible duplicates ·{" "}
+                              {missing} missing
+                            </p>
+                          )}
                           {error && (
                             <p className="danger" role="alert">
                               {error}
@@ -1620,6 +1714,17 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                         ) : null}
                         {account && signOut}
                       </div>
+                      {!demo && localStorage.pcAccount && (
+                        <button
+                          className="reviewChanges"
+                          type="button"
+                          onClick={() => popup(centerTitle)}
+                        >
+                          <RefreshCw />
+                          Review changes{attention > 0 && <b>{attention}</b>}
+                          <ChevronRight />
+                        </button>
+                      )}
                       {setup}
                     </div>
                     {quickGoogle ? (
@@ -1758,8 +1863,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 ) : modal === "Lists" ? (
                   <>
                     <button type="button" onClick={() => view(filters[1])}>
-                      <Star />
-                      Favorites
+                      <Layers />
+                      Unassigned
                     </button>
                     <button type="button" onClick={() => view(filters[2])}>
                       <Bell />
@@ -1988,40 +2093,54 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   <>
                     {fields
                       .filter((f) => f !== "name" || modal === "New contact")
-                      .map((f) => (
-                        <label key={f}>
-                          {f}
-                          <input
-                            name={f}
-                            type={
-                              f === "email"
-                                ? "email"
-                                : f === "phone"
-                                  ? "tel"
-                                  : "text"
+                      .map((f) =>
+                        f === "circles" ? (
+                          <CirclePicker
+                            key={f}
+                            {...circleData}
+                            initial={
+                              modal === "Edit contact"
+                                ? circles(r)
+                                : filter.startsWith("● ")
+                                  ? [filter.slice(2)]
+                                  : []
                             }
-                            required={f === "name"}
-                            onChange={(e) =>
-                              setDraftFields({
-                                ...draftFields,
-                                [f]: e.target.value.trim(),
-                              })
-                            }
-                            defaultValue={modal === "Edit contact" ? r[f] : ""}
-                            placeholder={
-                              f === "phone"
-                                ? "+358 … (include country code for WhatsApp)"
-                                : f === "circles"
-                                  ? "Friends, Work"
+                          />
+                        ) : (
+                          <label key={f}>
+                            {f}
+                            <input
+                              name={f}
+                              type={
+                                f === "email"
+                                  ? "email"
+                                  : f === "phone"
+                                    ? "tel"
+                                    : "text"
+                              }
+                              required={f === "name"}
+                              onChange={(e) =>
+                                setDraftFields({
+                                  ...draftFields,
+                                  [f]: e.target.value.trim(),
+                                })
+                              }
+                              defaultValue={
+                                modal === "Edit contact" ? r[f] : ""
+                              }
+                              placeholder={
+                                f === "phone"
+                                  ? "+358 … (include country code for WhatsApp)"
                                   : f === "LinkedIn"
                                     ? "https://www.linkedin.com/in/…"
                                     : ""
-                            }
-                          />
-                          {modal === "Edit contact" &&
-                            fieldNotice(f, draftFields[f])}
-                        </label>
-                      ))}
+                              }
+                            />
+                            {modal === "Edit contact" &&
+                              fieldNotice(f, draftFields[f])}
+                          </label>
+                        ),
+                      )}
                     <button className="primary">Save contact</button>
                     {modal === "Edit contact" && (
                       <button

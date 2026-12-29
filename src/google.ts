@@ -1,6 +1,6 @@
+import { reconcilePeople, resource as resourceOf } from "./reconciliation";
 import { workerUrl, exchange, Reconnect } from "./renewal";
 import {
-  mergeGoogleFields,
   googleValues,
   keys as contactKeys,
   buildUpdate,
@@ -8,14 +8,12 @@ import {
 } from "./googleContact";
 import { uniqueProfile } from "./shortcuts";
 import {
-  change,
   merge,
   open,
   seal,
   type Keys,
   type DB,
   type Row,
-  rows,
   type Packet,
 } from "./data";
 const drive = "https://www.googleapis.com/drive/v3/files";
@@ -163,6 +161,7 @@ export async function connect() {
   };
   return session;
 }
+class MissingContact extends Error {}
 async function request(
   url: string,
   init: RequestInit = {},
@@ -182,6 +181,10 @@ async function request(
       await disconnect();
       throw Error("Choose Sign in with Google to reconnect Google.");
     }
+    if (r.status === 404 && url.startsWith(peopleApi))
+      throw new MissingContact(
+        "Contact no longer available. Sync again to review.",
+      );
     if (r.status === 409 || r.status === 412)
       throw Error(
         "Google changed since this review. Reopen Save to Google to compare again.",
@@ -228,8 +231,8 @@ export async function reconcile(
     if (f === own) prior = structuredClone(remote);
     merge(db, remote);
   }
-  if (refreshPeople) await importPeople(db);
-  if (prior && JSON.stringify(prior) === JSON.stringify(db)) return;
+  const report = refreshPeople ? await importPeople(db) : undefined;
+  if (prior && JSON.stringify(prior) === JSON.stringify(db)) return report;
   const url = "https://www.googleapis.com/upload/drive/v3/files";
   const data = JSON.stringify(await seal(keys, db));
   if (own)
@@ -260,32 +263,40 @@ export async function reconcile(
       body,
     });
   }
+  return report;
 }
 export async function importPeople(db: DB) {
-  const linked = new Map(
-    rows(db)
-      .filter((p) => p.kind === "person" && p.googleResource)
-      .map((p) => [p.googleResource, p.id]),
-  );
-  let page = "",
-    count = 0;
+  const incoming = new Map<string, Row>();
+  let expected: number | undefined;
+  let page = "";
+  const pages = new Set<string>();
   do {
     const params = new URLSearchParams({
       personFields:
         "names,emailAddresses,phoneNumbers,organizations,addresses,urls",
       pageSize: "1000",
+      sources: "READ_SOURCE_TYPE_CONTACT",
     });
     if (page) params.set("pageToken", page);
     const r = await request(
       "https://people.googleapis.com/v1/people/me/connections?" + params,
     );
+    if (
+      !r ||
+      typeof r !== "object" ||
+      Array.isArray(r) ||
+      (r.connections !== undefined && !Array.isArray(r.connections))
+    )
+      throw Error("Google returned an incomplete contact list.");
+    expected ??= r.totalItems;
     for (const p of r.connections || []) {
+      if (!p.resourceName)
+        throw Error("Google returned an incomplete contact.");
       const org = p.organizations?.[0],
         email = p.emailAddresses?.[0]?.value || "",
         phone = p.phoneNumbers?.[0]?.value || "";
       const name = p.names?.[0]?.displayName || email || phone || org?.name;
-      if (!name) continue;
-      const id = linked.get(p.resourceName) || "google-" + p.resourceName;
+
       const fresh: Row = {
         name,
         email,
@@ -294,21 +305,22 @@ export async function importPeople(db: DB) {
         role: org?.title || "",
         city: p.addresses?.[0]?.city || "",
       };
-      const next: Row = {
-        kind: "person",
-
-        importedPhone: phone,
+      incoming.set(p.resourceName, {
+        ...fresh,
         canonicalPhone: p.phoneNumbers?.[0]?.canonicalForm || "",
         googleProfile: uniqueProfile(
           (p.urls || []).map((u: { value?: string }) => u.value || ""),
         ),
-      };
-      change(db, id, { ...next, ...mergeGoogleFields(db[id], fresh) });
-      count++;
+      });
     }
     page = r.nextPageToken;
+    if (page && pages.has(page))
+      throw Error("Google repeated a contact page. Try again.");
+    pages.add(page);
   } while (page);
-  return count;
+  if (expected !== undefined && expected !== incoming.size)
+    throw Error("Google contact count changed during sync. Try again.");
+  return reconcilePeople(db, incoming);
 }
 
 const peopleApi = "https://people.googleapis.com/v1/";
@@ -316,10 +328,25 @@ const contactFields =
   "metadata,names,phoneNumbers,emailAddresses,organizations,addresses";
 export async function reviewGoogle(p: Row) {
   const account = await connect();
-  const resource =
-    p.googleResource || (p.id.startsWith("google-") ? p.id.slice(7) : "");
+  const resource = resourceOf(p);
   if (resource && !/^people\/[\w-]+$/.test(resource))
     throw Error("Invalid Google contact identifier.");
+  if (p.missing && resource) {
+    try {
+      await request(
+        peopleApi +
+          resource +
+          "?personFields=metadata&sources=READ_SOURCE_TYPE_CONTACT",
+      );
+    } catch (error) {
+      if (error instanceof MissingContact)
+        return { before: {} as GooglePerson, email: account.email };
+      throw error;
+    }
+    throw Error(
+      "This contact is still available on Google. Sync again before recreating it.",
+    );
+  }
   const before: GooglePerson = resource
     ? await request(
         peopleApi +
@@ -356,7 +383,11 @@ export async function writeGoogle(
     throw Error(
       "Check Google Contacts before trying again. Google did not return the saved record.",
     );
-  const local: Row = { googleResource: updated.resourceName };
+  const local: Row = {
+    googleResource: updated.resourceName,
+    missing: "",
+    archived: "",
+  };
   const values = googleValues(updated);
   for (const field of contactKeys) {
     if (fields.includes(field)) {

@@ -4,7 +4,16 @@
 
 An installable, offline-capable personal address book for phones and desktops. Browse the sample directory, then choose **Get started** to create your own encrypted vault. Edits to the demo disappear on reload. You can start locally with no account.
 
-Organize people with circles and favorites, keep private notes, log conversations and set dated reminders. **Reconnect** uses each person’s check-in interval (90 days by default) and includes people without a known contact date. Reminders appear in the app only. Save a LinkedIn profile URL on a contact to open it directly.
+Organize people with circles, keep private notes, log conversations and set dated reminders. **Reconnect** uses each person’s check-in interval (90 days by default) and includes people without a known contact date. Reminders appear in the app only. Save a LinkedIn profile URL on a contact to open it directly.
+
+## Circles and relationship plans
+
+**Circles** compares group size with the number of people you reached in the past 30 days. The full bar represents membership relative to the largest circle. The solid portion counts people with a logged interaction. A person can count once in each of several circles. Tap a bar to see members and who is due for a check-in. Choose **Manage members** to change several memberships together, or use the pencil to rename, recolor or remove a circle. Removing a circle keeps its contacts and their history. **Unassigned** finds contacts without a circle.
+
+**Network → Plans** saves private plans and reminders to your vault and in-app calendar. Copy a draft to personalize it yourself. The app sends no messages or invitations.
+
+- **Referral**, inspired by Bob Burg’s *Endless Referrals*, starts with a way to help someone. Record the kind of introduction you’d value. Mark each step as you offer help, ask permission and thank them. The next step gets a reminder.
+- **Shared meal**, inspired by Keith Ferrazzi and Tahl Raz’s *Never Eat Alone*, lets you plan coffee, lunch or dinner around a conversation theme. **Suggest a mix** fills up to four seats, prioritizing circles missing from your guest list. After meeting, **Log meal** records a meeting for each listed guest and schedules thank-you reminders for tomorrow.
 
 ## Contact shortcuts and Google updates
 
@@ -13,6 +22,17 @@ Tap a profile name, phone number, email or location to change it. Use **Edit all
 The Google account menu opens from the desktop Google button or **Settings → Google**. Choose **Google differences** to see contacts with local edits since the last Google sync. Amber labels show the last Google value. Red labels indicate both sides changed. Review these fields explicitly before sending them. Running **Sync now** refreshes the comparison and syncs the encrypted Drive vault. Only **Save to Google** writes to Contacts.
 
 Open **Paths** on a contact to find a route from them to another person, explore their connections or record a known link. The relationship editor uses illustrated choices across Person, Connection and Follow-up. Tap a checked choice again to remove it.
+
+### Review incoming Google changes
+
+After you connect, the unlocked app checks Google on opening, periodically while visible and on resume. It skips checks during editing dialogs and limits repeat Contacts checks within a minute. For an immediate check, choose **Sync now**. Closed apps do not poll Google.
+
+Open **Settings → Review changes** to see the last batch of changes and outstanding decisions.
+
+- **Recent** shows new contacts and changed fields. Google changes to unedited fields apply automatically.
+- **Conflicts** shows both values when you changed the same field on both sides. **Use Google** replaces the local value. **Keep local** moves the difference to **Local edits**. You can apply one decision to multiple selected fields. Neither action writes to Google.
+- **Duplicates** holds possible matches to unlinked local people by name, phone or email. Link a match to preserve its local history or import it separately.
+- **Missing** keeps contacts absent from a complete Google listing. Archive them privately, restore them from **Archived**, or review a new Google contact after the app checks that the original is gone.
 
 After connecting Google, open a contact and choose **Overview → Save to Google**. Review the destination account and select the details to create a Google contact or update the linked one. You can update the name, phone, email, company, job title and city. Updating a name sends the full display name for Google to parse. Review complex names in Google Contacts. Secondary numbers and emails are retained. Clearing a previously synced detail locally shows an unchecked **Remove from Google Contacts** option. Check it and choose **Update Google contact** to remove that value. When a primary phone or email is removed, Google may promote a secondary one. If a Google record changed during review, reopen the preview. Contacts removed in Power Contacts remain in Google. Private relationship information, notes, activity and social links stay out of write requests.
 
@@ -43,7 +63,7 @@ You need one Google Cloud project and **one Web application client ID shared acr
 5. Under [Clients](https://console.cloud.google.com/auth/clients), create a **Web application**. Add the authorized JavaScript origin `https://kallesi.github.io` with no trailing slash or repository path. For a fork, use your own origin. For local development add `http://localhost:5173`. Popup authorization needs no redirect URI.
 6. Copy only the public ID ending in `.apps.googleusercontent.com`. In Power Contacts choose **Get started → Set up Google sync**, or **Settings → Set up Google OAuth** for an existing local vault. Paste the ID and save. Allow popups.
 7. For a new vault enter and confirm a strong unique passphrase and choose **Continue with Google**. For an existing local vault choose **Sign in with Google** in Settings. That uploads its encrypted content. Keep a safe copy of the passphrase in a password manager.
-8. Approve both Contacts read/write and Drive app storage in one Google connection. If upgrading from read-only, replace the old Contacts scope in Data Access and authorize again via **Settings → Sign in with Google**. Connecting and manually syncing refresh Google contacts, including LinkedIn profile URLs from websites. Local name overrides survive refresh. No Google notes are imported.
+8. Approve both Contacts read/write and Drive app storage in one Google connection. If upgrading from read-only, replace the old Contacts scope in Data Access and authorize again via **Settings → Sign in with Google**. Connecting, automatic refresh and **Sync now** fetch Google contacts, including LinkedIn profile URLs from websites. Local name overrides survive refresh. No Google notes are imported.
 9. On another device configure the same client ID, enter the original passphrase and choose **Open existing Drive vault**. Use the same Google account. Creating independent local vaults generates different salts and they cannot be joined automatically.
 
 The client ID is saved per browser. To preconfigure a deployment, set VITE_GOOGLE_CLIENT_ID during build. Never put a client secret, token, personal data or backup in the repository.
@@ -58,7 +78,7 @@ The client ID is saved per browser. To preconfigure a deployment, set VITE_GOOGL
 
 ## Development
 
-Use Node 24 and npm. Run `npm ci`, then `npm run dev`. Run `npm test` for merge and encryption tests. `npm run build` type-checks and generates a static site in dist, including a versioned offline worker. Serve that folder with `python -m http.server 4173 --directory dist`. With Python Playwright and Chromium installed, run `python tests/google.py` and `python tests/offline.py` against that server. Google responses are simulated. Run `python tests/layout.py` for responsive and filter checks. Run `python tests/update.py` to test an in-place release against a temporary server.
+Use Node 24 and npm. Run `npm ci`, then `npm run dev`. Run `npm test` for merge and encryption tests. `npm run build` type-checks and generates a static site in dist, including a versioned offline worker. Serve that folder with `python -m http.server 4173 --directory dist`. With Python Playwright and Chromium installed, run `python tests/google.py` and `python tests/offline.py` against that server. Google responses are simulated. Run `python tests/layout.py` and `python tests/circles.py` for responsive layouts, circle membership, referral planning and meal follow-ups. Run `python tests/update.py` to test an in-place release against a temporary server.
 
 Publish the contents of dist including .nojekyll to the root of the gh-pages branch. GitHub Pages is configured to serve that branch. Choose **Settings → Update app** to check GitHub Pages and install a new version. Updating reloads the app and preserves your device unlock preference. On older builds without this button, launch online, then close all Power Contacts windows and tabs and reopen.
 

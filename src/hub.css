@@ -544,7 +544,6 @@
   .app .stats button:nth-child(4) {
     animation-delay: 125ms;
   }
-  .fav .gold,
   .bar .on svg,
   .picks [aria-pressed="true"] svg {
     animation: tapIcon 0.25s ease-out;
@@ -708,4 +707,11 @@
   padding-inline: 3px;
   white-space: nowrap;
   min-width: max-content;
+}
+@media (max-width: 410px) {
+  .hubNav button {
+    font-size: 11px;
+    padding-inline: 2px;
+    letter-spacing: -0.25px;
+  }
 }

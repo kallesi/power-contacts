@@ -333,7 +333,7 @@ header .primary {
       1.05fr
     );
   gap: 10px;
-  padding: 0 0 0 18px;
+  padding: 0 12px 0 18px;
   text-align: left;
 }
 .thead {
@@ -341,7 +341,7 @@ header .primary {
   top: 0;
   background: var(--shade);
   border-block: 1px solid var(--line);
-  padding-right: 40px;
+  padding-right: 12px;
   z-index: 1;
 }
 .thead button {
@@ -407,18 +407,6 @@ header .primary {
   height: 30px;
   font-size: 11px;
   font-weight: 600;
-}
-.fav {
-  width: 40px;
-  min-height: 40px;
-  color: #a7b5c5;
-}
-.fav svg {
-  width: 15px;
-}
-.gold {
-  fill: #e9a226;
-  color: #df9415;
 }
 .person em {
   display: inline-block;
@@ -884,7 +872,7 @@ aside {
     font-size: 14px;
   }
   .person {
-    padding: 0 0 0 15px;
+    padding: 0 15px;
     display: block;
     min-height: 57px;
   }
@@ -907,13 +895,6 @@ aside {
   .line.selected {
     background: var(--surface);
     box-shadow: none;
-  }
-  .fav {
-    width: 48px;
-    height: 48px;
-  }
-  .fav svg {
-    width: 17px;
   }
   .bar {
     border-top: 1px solid var(--line);

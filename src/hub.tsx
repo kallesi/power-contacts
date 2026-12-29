@@ -1,3 +1,5 @@
+import { Plans } from "./Plans";
+import type { Commit } from "./Circles";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -25,6 +27,7 @@ import { nextPrompt } from "./prompts";
 import type { Row } from "./data";
 
 type Props = {
+  commit: Commit;
   all: Row[];
   people: Row[];
   events: Row[];
@@ -40,6 +43,7 @@ const sections = [
   ["Outreach", Target],
   ["Introductions", Handshake],
   ["Paths", Route],
+  ["Plans", CalendarCheck],
 ] as const;
 const fmt = (s: string) =>
   localDay(s).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -83,7 +87,9 @@ export function NetworkHub(props: Props) {
         <Dashboard people={people} events={events} visit={visit} add={add} />
       ) : (
         <div key={section} className="workspace hub">
-          {section === 1 ? (
+          {section === 4 ? (
+            <Plans {...props} />
+          ) : section === 1 ? (
             <Outreach {...props} />
           ) : people.length < 2 ? (
             <section className="tile">

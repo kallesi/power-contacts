@@ -32,6 +32,8 @@ def mock(route):
     elif 'people.googleapis' in url:
         assert 'biographies' not in url
         if req.method=='GET':
+            if 'people/xyz?' in url:
+                return route.fulfill(status=404,json={})
             data={'connections':contacts} if 'connections?' in url else person
         else:
             body=json.loads(req.post_data)
@@ -217,6 +219,47 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         else:
             p.get_by_text('private note').wait_for()
             assert len(grants)==3
+            p.get_by_title('New contact').click()
+            p.fill('input[name=name]','Local friend')
+            p.fill('input[name=email]','match@example.org')
+            p.fill('input[name=phone]','12345')
+            click('Save contact')
+            p.locator('form').wait_for(state='hidden')
+            contacts.pop()
+            person['addresses']=[{'city':'Paris'}]
+            contacts.extend([{'resourceName':'people/new','names':[{'displayName':'Brand New'}]},
+                {'resourceName':'people/dup','names':[{'displayName':'Remote friend'}],'emailAddresses':[{'value':'match@example.org'}],'phoneNumbers':[{'value':'45678'}]}])
+            p.reload()
+            p.fill('input[name=pass]','example passphrase')
+            click('Unlock')
+            p.locator('.line').filter(has_text='Brand New').wait_for(timeout=10000)
+            click('Settings')
+            p.locator('.reviewChanges').click()
+            def tab(label):
+                p.locator('.syncTabs button').filter(has_text=label).click()
+            for width in [320,390,1280]:
+                p.set_viewport_size(dict(width=width,height=760))
+                assert p.locator('.syncCenter').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+            tab('Duplicates')
+            p.on('dialog',lambda d:d.accept())
+            click('Link')
+            tab('Conflicts')
+            click('Select all')
+            click('Use Google (2)')
+            p.locator('.reviewCard').first.wait_for(state='hidden')
+            tab('Missing')
+            click('Archive locally')
+            tab('Archived')
+            click('Restore')
+            tab('Missing')
+            click('Recreate on Google')
+            click('Create Google contact')
+            p.locator('form').wait_for(state='hidden')
+            click('Settings')
+            sync_in_settings('Sync now')
+            assert p.locator('.line').count()==4
+            assert writes==['PATCH','PATCH','POST','POST']
+
         assert 'private note' not in str(files)
         assert 'mock-private-token' not in str(files)
         p.close()

@@ -1,0 +1,162 @@
+form.syncCenter {
+  width: min(610px, 100%);
+  overflow-wrap: anywhere;
+}
+.syncCenter fieldset {
+  gap: 12px;
+}
+.syncToolbar,
+.syncTools,
+.syncReport {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.syncToolbar,
+.syncReport {
+  justify-content: space-between;
+}
+.syncToolbar > div {
+  min-width: 0;
+  flex: 1;
+}
+.syncToolbar label,
+.syncCenter button {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+}
+.syncToolbar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.syncToolbar input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.syncCenter small,
+.syncCenter p,
+.syncReport {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.syncReport {
+  padding: 8px 10px;
+  background: var(--shade);
+  border-radius: 7px;
+}
+.syncReport strong {
+  color: var(--ink);
+}
+.syncTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.syncTabs button,
+.syncCenter .reviewCard button,
+.syncTools button {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-height: 34px;
+  padding: 5px 8px;
+  justify-content: center;
+  color: var(--blue);
+}
+.syncTabs button {
+  justify-content: space-between;
+  color: var(--secondary);
+}
+.syncTabs b {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 12px;
+  background: var(--well);
+}
+.syncTabs [aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--soft);
+  border-color: var(--blue);
+}
+.syncCenter .reviewCard {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.reviewCard .syncName {
+  border: 0 !important;
+  padding: 0 !important;
+  justify-content: start !important;
+  min-height: 26px !important;
+}
+.compareValues {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.compareValues > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px;
+  background: var(--shade);
+  border-radius: 7px;
+}
+.compareValues > div + div {
+  background: var(--soft);
+}
+.compareValues strong {
+  flex: 1;
+  font-size: 13px;
+}
+.syncCenter .reviewCard .compareValues button {
+  background: var(--surface);
+}
+.syncEmpty {
+  text-align: center;
+  padding: 20px;
+}
+@media (max-width: 480px) {
+  form.syncCenter {
+    padding-inline: 13px;
+  }
+  .syncTabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .compareValues button {
+    font-size: 12px;
+    gap: 3px;
+    padding-inline: 3px !important;
+  }
+  .syncToolbar {
+    flex-wrap: wrap;
+  }
+  .syncCenter .reviewCard {
+    padding: 8px;
+  }
+}
+.googleBox .reviewChanges {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+  padding: 7px 0;
+  margin-top: 5px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.googleBox .reviewChanges b {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 2px 6px;
+}
+.googleBox .reviewChanges svg:last-child {
+  margin-left: auto;
+}

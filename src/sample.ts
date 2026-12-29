@@ -40,7 +40,6 @@ export function sample() {
       kind: "person",
       phone: "+1 (415) 555-01" + (28 + i),
       email: name.split(" ")[0].toLowerCase() + "@example.com",
-      star: [0, 3, 5, 8].includes(i) ? "yes" : "",
     }),
   );
   [12, 21, 4, 36, 101, 17, 8, 2, 43, 22, 10, 6].forEach((days, i) =>
