@@ -4,7 +4,7 @@
 
 An installable, offline-capable personal address book for phones and desktops. Browse the sample directory, then choose **Get started** to create your own encrypted vault. Edits to the demo disappear on reload. You can start locally with no account.
 
-Organize people with circles and favorites, keep private notes, log conversations and set dated reminders. **Reconnect** finds people without a logged interaction in the last 90 days. Reminders appear in the app only. Save a LinkedIn profile URL on a contact to open it directly.
+Organize people with circles and favorites, keep private notes, log conversations and set dated reminders. **Reconnect** uses each person’s check-in interval (90 days by default) and includes people without a known contact date. Reminders appear in the app only. Save a LinkedIn profile URL on a contact to open it directly.
 
 ## Install
 
@@ -41,3 +41,10 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev`. Run `npm test` for merge 
 Publish the contents of dist including .nojekyll to the root of the gh-pages branch. GitHub Pages is configured to serve that branch. Choose **Settings → Update app** to check GitHub Pages and install a new version. Updating reloads the app and locks the vault. On older builds without this button, launch online, then close all Power Contacts windows and tabs and reopen.
 
 The previous Python desktop implementation remains available in [Git history](https://github.com/kallesi/power-contacts/tree/92b64ec). No legacy note syntax or pickle files are read.
+
+## Relationship management
+
+- **Relationship** stores introduction links, first meeting dates, personality observations, interests, communication preferences, priorities and ways to help. Save a concrete question to surface it in Overview. These are personal observations, never inferred psychological assessments.
+- **Calendar** shows dated interactions, reminders and promises. Choose a day to schedule a follow-up or log an interaction. Complete a promise on the calendar or contact record. Completion uses the device’s local date. This is an in-app calendar with no Google Calendar permissions.
+- **Network** shows unique contacts reached, first meetings, introductions, interaction frequency and promise completion. Select a metric or week to inspect its records. Each week is seven local calendar days ending with the most recent week through today. Only promises due before today enter the on-time measure. Overdue tasks and check-ins reflect the current backlog regardless of reporting period. These are descriptive measures of what you recorded.
+- The prompts borrow from Dale Carnegie’s *How to Win Friends and Influence People* (genuine interest, listening and specific appreciation). The check-in list draws on Levin, Walter and Murnighan’s 2011 research on dormant ties, *Dormant Ties: The Value of Reconnecting*. The chosen intervals are user preferences, not research-derived thresholds. Ask both people before making an introduction.

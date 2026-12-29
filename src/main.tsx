@@ -3,6 +3,8 @@ import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Users,
+  ChartNoAxesCombined,
+  MessagesSquare,
   ArrowDown,
   ArrowUp,
   SlidersHorizontal,
@@ -41,6 +43,14 @@ import { change, rows, type DB, type Row, type Packet } from "./data";
 import { loadGoogle, configured, online } from "./google";
 import { packet, save, unlock, sync, forget } from "./vault";
 import "./style.css";
+import {
+  Dashboard,
+  Calendar,
+  Relationship,
+  ProfileForm,
+  searchable,
+} from "./network";
+import { interaction, shift } from "./metrics";
 
 const filters = ["All contacts", "Favorites", "Reminders", "Reconnect"];
 const icons = [Users, Star, Bell, Clock3];
@@ -91,6 +101,8 @@ function App({ stored }: { stored?: Packet }) {
     [db, setDB] = useState<DB>(() => (stored ? {} : sample())),
     [id, pick] = useState("0"),
     [detail, show] = useState(false),
+    [page, setPage] = useState(""),
+    [day, pickDay] = useState(() => date()),
     [filter, filterBy] = useState(filters[0]),
     [q, search] = useState(""),
     [sort, order] = useState("name"),
@@ -113,22 +125,21 @@ function App({ stored }: { stored?: Packet }) {
       .filter((r) => r.kind === "person")
       .sort((a, b) => a.name.localeCompare(b.name));
   const groups = [...new Set(people.flatMap(circles))].sort();
+  const live = new Set(people.map((p) => p.id));
+  const today = date();
   const events = all
-    .filter((r) => r.kind !== "person")
+    .filter((r) => r.kind !== "person" && live.has(r.person))
     .sort((a, b) => b.date.localeCompare(a.date));
   const due = events.filter((r) => r.kind === "Reminder" && !r.done).reverse();
-  const active = new Set(
-    events
-      .filter(
-        (e) => !["Note", "Reminder"].includes(e.kind) && e.date >= date(-90),
-      )
-      .map((e) => e.person),
-  );
   const pending = new Set(due.map((e) => e.person));
   const last = new Map<string, string>();
   for (const e of events)
-    if (!["Note", "Reminder"].includes(e.kind) && !last.has(e.person))
+    if (interaction(e) && e.date <= today && !last.has(e.person))
       last.set(e.person, e.date);
+  function reconnect(p: Row) {
+    const d = last.get(p.id) || p.met;
+    return !d || shift(d, Number(p.cadence || 90)) <= today;
+  }
   const nextDue = new Map(
     due.map((e) => [e.person, e.date] as const).reverse(),
   );
@@ -138,14 +149,18 @@ function App({ stored }: { stored?: Packet }) {
       (filter === filters[0] ||
         (filter === filters[1] && r.star) ||
         (filter === filters[2] && pending.has(r.id)) ||
-        (filter === filters[3] && !active.has(r.id)) ||
+        (filter === filters[3] && reconnect(r)) ||
         (filter.startsWith("● ") && circles(r).includes(filter.slice(2)))) &&
       Object.entries(criteria).every(([key, v]) => !v || r[key] === v) &&
       q
         .toLowerCase()
         .trim()
         .split(/\s+/)
-        .every((t) => fields.some((f) => r[f]?.toLowerCase().includes(t))),
+        .every((t) =>
+          [...fields, ...searchable].some((f) =>
+            r[f]?.toLowerCase().includes(t),
+          ),
+        ),
   );
   function value(r: Row) {
     return sort === "last"
@@ -198,6 +213,7 @@ function App({ stored }: { stored?: Packet }) {
     main.current?.scrollTo(0, 0);
   }
   function view(s: string) {
+    setPage("");
     filterBy(s);
     refine({});
     order(s === filters[2] ? "last" : "name");
@@ -207,6 +223,24 @@ function App({ stored }: { stored?: Packet }) {
     show(false);
     more(80);
     popup("");
+  }
+  function openPerson(s: string) {
+    view(filters[0]);
+    visit(s);
+  }
+  function route(name: string) {
+    view(filters[0]);
+    setPage(name);
+  }
+  function toggle(e: Row) {
+    return edit(e.id, {
+      done: e.done ? "" : "yes",
+      completed: e.done ? "" : date(),
+    });
+  }
+  function editEvent(e: Row) {
+    popup(e.kind);
+    setEntry(e);
   }
   function visit(s: string) {
     collapse(false);
@@ -312,6 +346,10 @@ function App({ stored }: { stored?: Packet }) {
       v = Object.fromEntries(form) as Row;
     for (const k of Object.keys(v))
       if (!k.startsWith("pass")) v[k] = v[k].trim();
+    if (modal === "Relationship profile") {
+      await edit(person.id, v);
+      return;
+    }
     if (modal === "Filters") {
       refine({ company: v.company, city: v.city });
       order(v.sort);
@@ -320,7 +358,7 @@ function App({ stored }: { stored?: Packet }) {
       popup("");
       return;
     }
-    if (modal === "Settings" || modal === "Circles") return;
+    if (modal === "Settings" || modal === "Lists") return;
     const action =
       (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "";
     if (modal === "Google setup") {
@@ -349,13 +387,20 @@ function App({ stored }: { stored?: Packet }) {
         view(filters[0]);
         visit(key);
       }
-    } else if (v.text)
-      await edit(entry.id || crypto.randomUUID(), {
-        ...v,
-        person: person.id,
-        kind: v.kind || modal,
-      });
-    else fail("Enter some text.");
+    } else if (v.text) {
+      const dataOwner = v.person || entry.person || person?.id;
+      if (!live.has(dataOwner)) return fail("Choose a contact.");
+      if (modal === "Reminder") v.promise = v.promise ? "yes" : "";
+      if (
+        await edit(entry.id || crypto.randomUUID(), {
+          ...v,
+          person: dataOwner,
+          kind: v.kind || modal,
+        })
+      ) {
+        if (page === "Calendar") pickDay(v.date);
+      }
+    } else fail("Enter some text.");
   }
   const settings = (
     <button title="Settings" onClick={() => popup("Settings")}>
@@ -368,7 +413,8 @@ function App({ stored }: { stored?: Packet }) {
     return (
       <button
         key={i}
-        className={filters[i] === filter ? "on" : ""}
+        title={filters[i]}
+        className={!page && filters[i] === filter ? "on" : ""}
         onClick={() => view(filters[i])}
       >
         <Icon />
@@ -386,6 +432,17 @@ function App({ stored }: { stored?: Packet }) {
       </button>
     );
   }
+  const pages = ["Network", "Calendar"].map((name, i) => (
+    <button
+      key={name}
+      title={name}
+      className={page === name ? "on" : ""}
+      onClick={() => route(name)}
+    >
+      {i ? <CalendarDays /> : <ChartNoAxesCombined />}
+      {name}
+    </button>
+  ));
   const start = (
     <button className="primary" onClick={() => popup("Get started")}>
       Get started
@@ -433,14 +490,15 @@ function App({ stored }: { stored?: Packet }) {
         }}
       >
         <strong>
-          {e.kind} · {format(e.date)} {e.done ? " · Done" : ""}
+          {e.promise ? "Promise" : e.kind} · {format(e.date)}{" "}
+          {e.done ? " · Done" : ""}
         </strong>
         {e.text}
       </button>
       {e.kind === "Reminder" && (
         <button
           title={e.done ? "Reopen" : "Complete"}
-          onClick={() => edit(e.id, { done: e.done ? "" : "yes" })}
+          onClick={() => toggle(e)}
         >
           {e.done ? <RefreshCw /> : <Check />}
         </button>
@@ -450,7 +508,9 @@ function App({ stored }: { stored?: Packet }) {
   return (
     <div
       className={
-        "app " + (detail && r ? "opened " : "") + (collapsed ? "wide" : "")
+        "app " +
+        (detail && r ? "opened " : "") +
+        (page ? "wide report" : collapsed ? "wide" : "")
       }
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -470,6 +530,7 @@ function App({ stored }: { stored?: Packet }) {
             placeholder="Search contacts"
             value={q}
             onChange={(e) => {
+              if (page) view(filters[0]);
               search(e.target.value);
               more(80);
             }}
@@ -498,155 +559,184 @@ function App({ stored }: { stored?: Packet }) {
       </div>
       <nav inert={!!modal}>
         <h5>Workspace</h5>
-        {filters.map((_, i) => nav(i))}
+        {nav(0)}
+        {pages}
+        {[1, 2, 3].map(nav)}
         <h5>Circles</h5>
         {circleButtons}
         {!groups.length && <p>Add a circle when editing a contact.</p>}
       </nav>
       <section inert={!!modal} className="directory">
-        <header>
-          <h1>
-            {title}
-            <small>{list.length}</small>
-          </h1>
-          <button
-            className={"outline " + (narrowed ? "on" : "")}
-            title="Filters"
-            onClick={() => popup("Filters")}
-          >
-            <SlidersHorizontal />
-            <span className="desk">Filters{narrowed ? " •" : ""}</span>
-          </button>
-          <button
-            className="primary"
-            title="New contact"
-            onClick={() => popup("New contact")}
-          >
-            <Plus />
-            New<span className="desk"> contact</span>
-          </button>
-          <button
-            className="desk outline"
-            title={collapsed ? "Show details" : "Hide details"}
-            onClick={() => collapse(!collapsed)}
-          >
-            <PanelRight />
-          </button>
-        </header>
-        <div className="mobile tools">
-          <div className="search">
-            <Search />
-            <input
-              placeholder="Search contacts"
-              value={q}
-              onChange={(e) => {
-                search(e.target.value);
-                more(80);
-              }}
-            />
-            {q && (
-              <button title="Clear" onClick={() => search("")}>
-                <X />
-              </button>
-            )}
-          </div>
-        </div>
-        {filter === filters[3] && <p>No logged conversation in 90 days</p>}
-        <div className="scroll" key={filter + q + sort + desc}>
-          <div className="thead desk">
-            {column("name", "Name")}
-            {column("company", "Company")}
-            {column("circles", "Circle")}
-            {column(
-              "last",
-              filter === filters[2] ? "Due date" : "Last contact",
-            )}
-            <span />
-          </div>
-          {list.slice(0, limit).map((p) => {
-            const when = byDate.get(p.id);
-            const group = circles(p)[0];
-            const tint = colors[groups.indexOf(group) % 6];
-            return (
-              <div
-                key={p.id}
-                className={
-                  "line " + (!collapsed && p.id === r?.id ? "selected" : "")
-                }
-              >
-                <button className="person" onClick={() => visit(p.id)}>
-                  <div className="who">
-                    <Avatar r={p} />
-                    <div>
-                      <b>{p.name}</b>
-                      <small className="desk">
-                        {p.role || p.email || p.phone}
-                      </small>
-                      <small className="mobile">
-                        {filter === filters[2] && when
-                          ? format(when)
-                          : [p.role, p.company].filter(Boolean).join(" · ") ||
-                            p.email ||
-                            p.phone}
-                      </small>
-                    </div>
-                  </div>
-                  <span className="col-company">{p.company || "—"}</span>
-                  <span className="col-circles">
-                    {group ? (
-                      <em style={{ color: tint, background: tint + "12" }}>
-                        {group}
-                      </em>
-                    ) : (
-                      "—"
-                    )}
-                    {circles(p).length > 1
-                      ? " +" + (circles(p).length - 1)
-                      : ""}
-                  </span>
-                  <span className="col-last">{when ? format(when) : "—"}</span>
-                </button>
-                <button
-                  className="fav"
-                  title={(p.star ? "Unfavorite " : "Favorite ") + p.name}
-                  onClick={() => edit(p.id, { star: p.star ? "" : "yes" })}
-                >
-                  <Star className={p.star ? "gold" : ""} />
-                </button>
-              </div>
-            );
-          })}
-          {list.length > limit && (
-            <button onClick={() => more(limit + 80)}>Show more</button>
-          )}
-          {!list.length && (
-            <div className="empty">
-              <BookUser />
-              <b>{q ? "No matches" : "No contacts here"}</b>
+        {page === "Calendar" ? (
+          <Calendar
+            day={day}
+            pick={pickDay}
+            edit={editEvent}
+            finish={toggle}
+            people={people}
+            events={events}
+            visit={openPerson}
+          />
+        ) : page === "Network" ? (
+          <Dashboard
+            events={events}
+            people={people}
+            visit={openPerson}
+            add={() => popup("New contact")}
+          />
+        ) : (
+          <>
+            <header>
+              <h1>
+                {title}
+                <small>{list.length}</small>
+              </h1>
               <button
-                className="link"
-                onClick={() =>
-                  people.length ? view(filters[0]) : popup("New contact")
-                }
+                className={"outline " + (narrowed ? "on" : "")}
+                title="Filters"
+                onClick={() => popup("Filters")}
               >
-                {people.length ? "View all contacts" : "Add a contact"}
+                <SlidersHorizontal />
+                <span className="desk">Filters{narrowed ? " •" : ""}</span>
               </button>
-              {!demo && (
-                <button className="link" onClick={() => popup("Settings")}>
-                  Google import
-                </button>
+              <button
+                className="primary"
+                title="New contact"
+                onClick={() => popup("New contact")}
+              >
+                <Plus />
+                New<span className="desk"> contact</span>
+              </button>
+              <button
+                className="desk outline"
+                title={collapsed ? "Show details" : "Hide details"}
+                onClick={() => collapse(!collapsed)}
+              >
+                <PanelRight />
+              </button>
+            </header>
+            <div className="mobile tools">
+              <div className="search">
+                <Search />
+                <input
+                  placeholder="Search contacts"
+                  value={q}
+                  onChange={(e) => {
+                    if (page) view(filters[0]);
+                    search(e.target.value);
+                    more(80);
+                  }}
+                />
+                {q && (
+                  <button title="Clear" onClick={() => search("")}>
+                    <X />
+                  </button>
+                )}
+              </div>
+            </div>
+            {filter === filters[3] && (
+              <p>Check-in due or no recorded conversation</p>
+            )}
+            <div className="scroll" key={filter + q + sort + desc}>
+              <div className="thead desk">
+                {column("name", "Name")}
+                {column("company", "Company")}
+                {column("circles", "Circle")}
+                {column(
+                  "last",
+                  filter === filters[2] ? "Due date" : "Last contact",
+                )}
+                <span />
+              </div>
+              {list.slice(0, limit).map((p) => {
+                const when = byDate.get(p.id);
+                const group = circles(p)[0];
+                const tint = colors[groups.indexOf(group) % 6];
+                return (
+                  <div
+                    key={p.id}
+                    className={
+                      "line " + (!collapsed && p.id === r?.id ? "selected" : "")
+                    }
+                  >
+                    <button className="person" onClick={() => visit(p.id)}>
+                      <div className="who">
+                        <Avatar r={p} />
+                        <div>
+                          <b>{p.name}</b>
+                          <small className="desk">
+                            {p.role || p.email || p.phone}
+                          </small>
+                          <small className="mobile">
+                            {filter === filters[2] && when
+                              ? format(when)
+                              : [p.role, p.company]
+                                  .filter(Boolean)
+                                  .join(" · ") ||
+                                p.email ||
+                                p.phone}
+                          </small>
+                        </div>
+                      </div>
+                      <span className="col-company">{p.company || "—"}</span>
+                      <span className="col-circles">
+                        {group ? (
+                          <em style={{ color: tint, background: tint + "12" }}>
+                            {group}
+                          </em>
+                        ) : (
+                          "—"
+                        )}
+                        {circles(p).length > 1
+                          ? " +" + (circles(p).length - 1)
+                          : ""}
+                      </span>
+                      <span className="col-last">
+                        {when ? format(when) : "—"}
+                      </span>
+                    </button>
+                    <button
+                      className="fav"
+                      title={(p.star ? "Unfavorite " : "Favorite ") + p.name}
+                      onClick={() => edit(p.id, { star: p.star ? "" : "yes" })}
+                    >
+                      <Star className={p.star ? "gold" : ""} />
+                    </button>
+                  </div>
+                );
+              })}
+              {list.length > limit && (
+                <button onClick={() => more(limit + 80)}>Show more</button>
+              )}
+              {!list.length && (
+                <div className="empty">
+                  <BookUser />
+                  <b>{q ? "No matches" : "No contacts here"}</b>
+                  <button
+                    className="link"
+                    onClick={() =>
+                      people.length ? view(filters[0]) : popup("New contact")
+                    }
+                  >
+                    {people.length ? "View all contacts" : "Add a contact"}
+                  </button>
+                  {!demo && (
+                    <button className="link" onClick={() => popup("Settings")}>
+                      Google import
+                    </button>
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
+          </>
+        )}
         <div className="mobile bar">
           {nav(0)}
-          {nav(1)}
-          <button onClick={() => popup("Circles")}>
+          {pages}
+          <button onClick={() => popup("Lists")}>
             <Layers />
-            Circles
+            Lists
           </button>
-          {nav(2)}
           {settings}
         </div>
       </section>
@@ -735,7 +825,7 @@ function App({ stored }: { stored?: Packet }) {
               </div>
             </div>
             <div className="tabs">
-              {["Overview", "Activity", "Notes"].map((t) => (
+              {["Overview", "Relationship", "Activity", "Notes"].map((t) => (
                 <button
                   key={t}
                   className={t === tab ? "active" : ""}
@@ -746,6 +836,15 @@ function App({ stored }: { stored?: Packet }) {
               ))}
             </div>
             <div className="cards">
+              {tab === "Relationship" && (
+                <Relationship
+                  r={r}
+                  people={people}
+                  events={historyRows}
+                  visit={openPerson}
+                  edit={() => popup("Relationship profile")}
+                />
+              )}
               {tab === "Overview" && (
                 <>
                   <h3>
@@ -806,7 +905,26 @@ function App({ stored }: { stored?: Packet }) {
                   )}
                 </>
               )}
-              {tab !== "Activity" && (
+              {tab === "Overview" && (
+                <>
+                  <h3>
+                    <MessagesSquare />
+                    Next conversation
+                    <button
+                      className="link"
+                      onClick={() => popup("Relationship profile")}
+                    >
+                      {r.ask || r.goal ? "Edit" : "Add context"}
+                    </button>
+                  </h3>
+                  <section className="bio">
+                    {r.ask ||
+                      r.goal ||
+                      "What would you like to ask about next time?"}
+                  </section>
+                </>
+              )}
+              {(tab === "Overview" || tab === "Notes") && (
                 <>
                   <h3>
                     <NotebookPen />
@@ -908,12 +1026,14 @@ function App({ stored }: { stored?: Packet }) {
                   "Settings",
                   "Google setup",
                   "Get started",
-                  "Circles",
+                  "Lists",
                   "Filters",
                 ].includes(modal) && (
                   <p>Demo only · Changes disappear on reload.</p>
                 )}
-              {modal === "Filters" ? (
+              {modal === "Relationship profile" ? (
+                <ProfileForm people={people} r={r} />
+              ) : modal === "Filters" ? (
                 <>
                   {["company", "city"].map((key) => (
                     <label key={key}>
@@ -1063,8 +1183,16 @@ function App({ stored }: { stored?: Packet }) {
                     Chrome, choose Install from the browser menu.
                   </p>
                 </>
-              ) : modal === "Circles" ? (
+              ) : modal === "Lists" ? (
                 <>
+                  <button type="button" onClick={() => view(filters[1])}>
+                    <Star />
+                    Favorites
+                  </button>
+                  <button type="button" onClick={() => view(filters[2])}>
+                    <Bell />
+                    Reminders
+                  </button>
                   {circleButtons}
                   <button type="button" onClick={() => view(filters[3])}>
                     <Clock3 />
@@ -1258,7 +1386,35 @@ function App({ stored }: { stored?: Packet }) {
                 </>
               ) : (
                 <>
-                  <p>{r?.name}</p>
+                  {page === "Calendar" ? (
+                    <label>
+                      Contact
+                      <select
+                        required
+                        name="person"
+                        defaultValue={entry.person || ""}
+                      >
+                        <option value="">Choose a contact</option>
+                        {people.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <p>{r?.name}</p>
+                  )}
+                  {modal === "Reminder" && (
+                    <label className="promise">
+                      <input
+                        type="checkbox"
+                        name="promise"
+                        defaultChecked={!!entry.promise}
+                      />
+                      I promised to do this
+                    </label>
+                  )}
                   {!["Reminder", "Note"].includes(modal) && (
                     <select name="kind" defaultValue={entry.kind}>
                       {["Meeting", "Call", "Coffee", "Message", "Other"].map(
@@ -1283,6 +1439,7 @@ function App({ stored }: { stored?: Packet }) {
                     aria-label="Date"
                     type="date"
                     required
+                    max={modal === "Reminder" ? undefined : date()}
                     defaultValue={entry.date || date()}
                   />
                   <button className="primary">Save</button>

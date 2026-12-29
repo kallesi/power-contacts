@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { measure, shift } from "../src/metrics.ts";
+test("Reach deduplicates people and respects period boundaries", () => {
+  const today = "2024-03-01";
+  assert.equal(shift(today, -1), "2024-02-29");
+  const result = measure(
+    [
+      { id: "1", met: shift(today, -27) },
+      { id: "2", met: shift(today, -28) },
+    ],
+    [
+      { kind: "Message", person: "1", date: today },
+      { kind: "Call", person: "1", date: shift(today, -27) },
+      { kind: "Meeting", person: "2", date: shift(today, -28) },
+      { kind: "Note", person: "2", date: today },
+      { kind: "Meeting", person: "2", date: shift(today, 1) },
+      ...[-1, -2, 0].map((n) => ({
+        kind: "Reminder",
+        person: "2",
+        date: shift(today, n),
+        promise: "yes",
+        completed: shift(today, -1),
+      })),
+    ],
+    today,
+    28,
+  );
+  assert.equal(result.interactions.length, 2);
+  assert.equal(result.reached.size, 1);
+  assert.equal(result.met.length, 1);
+  assert.equal(result.promises.length, 2);
+  assert.equal(result.kept.length, 1);
+  assert.deepEqual(
+    result.weeks.map((w) => w.contacts.size),
+    [1, 0, 0, 1],
+  );
+});

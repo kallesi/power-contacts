@@ -1,0 +1,50 @@
+"""Run against the production build on localhost:4173."""
+from playwright.sync_api import sync_playwright
+from datetime import date,timedelta
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path='/usr/bin/chromium')
+    p=browser.new_page(viewport={'width':390,'height':844})
+    p.set_default_timeout(4000)
+    p.on('pageerror',lambda e: print(e))
+    p.goto('http://localhost:4173/')
+    def click(label):
+        p.get_by_text(label,exact=True).filter(visible=True).last.click()
+    click('Get started')
+    for field in p.locator('input[type=password]').all():
+        field.fill('calendar test passphrase')
+    click('Start on this device')
+    click('Add a contact')
+    p.fill('input[name=name]','Test Lead')
+    click('Save contact')
+    click('Relationship')
+    click('Edit relationship')
+    p.fill('[name=met]',str(date.today()-timedelta(days=4)))
+    p.fill('[name=personality]','Prefers email')
+    p.fill('[name=ask]','How was the book launch?')
+    click('Save relationship')
+    p.get_by_text('Prefers email').wait_for()
+    p.go_back()
+    click('Calendar')
+    p.get_by_title('Next month').click()
+    click('Today')
+    p.locator('.planner header .primary').click()
+    p.select_option('[name=person]',label='Test Lead')
+    p.check('[name=promise]')
+    p.fill('textarea','Send reading list')
+    p.fill('[name=date]',str(date.today()-timedelta(days=1)))
+    click('Save')
+    click('Complete')
+    click('Network')
+    assert p.locator('.stats b').all_text_contents()==['0','1','0','0 / 1']
+    p.reload()
+    p.fill('input[name=pass]','calendar test passphrase')
+    click('Unlock')
+    click('Network')
+    assert p.locator('.stats b').all_text_contents()==['0','1','0','0 / 1']
+    click('New connections')
+    click('Test Lead')
+    p.get_by_text('How was the book launch?').wait_for()
+    click('Relationship')
+    p.get_by_text('Prefers email').wait_for()
+    print('Relationship, calendar, late promise and dashboard reload passed')

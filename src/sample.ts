@@ -79,5 +79,78 @@ export function sample() {
     text: "Plan lunch",
     date: date(0),
   });
+  change(db, "0", {
+    personality: "Reflective in groups. Prefers a short email before a call.",
+    context: "Design conference in San Francisco",
+    interests: "Film photography, coastal hikes",
+    goal: "Exhibit a first collection of portraits",
+    ask: "How did the opening at the gallery go?",
+    appreciate: "Made time to review my portfolio.",
+    offer: "Introduce her to a local print studio.",
+    cadence: "30",
+  });
+  [170, 36, 23, 71, 61, 97, 128, 42, 110, 66, 8, 105, 14, 195, 142].forEach(
+    (days, i) =>
+      change(db, String(i), {
+        met: date(-days),
+        introducer: [
+          "6",
+          "0",
+          "0",
+          "6",
+          "6",
+          "",
+          "",
+          "8",
+          "",
+          "",
+          "0",
+          "",
+          "5",
+          "",
+          "",
+        ][i],
+      }),
+  );
+  [
+    0, 1, 3, 7, 9, 10, 14, 15, 16, 19, 21, 23, 24, 28, 30, 31, 34, 41, 43, 45,
+    46, 49, 50, 53, 56, 60, 63, 64, 69, 72, 74, 78,
+  ].forEach((days, i) =>
+    change(db, "call" + i, {
+      kind: "Call",
+      date: date(-days),
+      person: ["0", "6", "5", "8", "11"][i % 5],
+      text: "Followed up on a recent project.",
+    }),
+  );
+  [-10, -7, -3, -1, 1, 4, 8].forEach((days, i) =>
+    change(db, "promise" + i, {
+      kind: "Reminder",
+      promise: "yes",
+      date: date(days),
+      person: String(i + 1),
+      done: i < 3 ? "yes" : "",
+      completed: i < 3 ? date(days) : "",
+      text: [
+        "Send portfolio feedback",
+        "Share the reading list",
+        "Confirm lunch plans",
+        "Introduce a printer",
+        "Send conference details",
+        "Review a proposal",
+        "Share a podcast",
+      ][i],
+    }),
+  );
+  change(db, "3", {
+    cadence: "21",
+    ask: "How is the new engineering team settling in?",
+  });
+  change(db, "2", {
+    cadence: "14",
+    ask: "Did the studio win the library commission?",
+  });
+  change(db, "10", { cadence: "7", ask: "How did opening weekend go?" });
+  change(db, "4", { cadence: "28", ask: "What are you shooting this spring?" });
   return db;
 }
