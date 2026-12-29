@@ -26,21 +26,18 @@ type Props = {
 };
 type Point = { x: number; y: number };
 const home = { x: 320, y: 240, z: 1 };
-const initials = (s: string) =>
-  s
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
-function orbit(center: Point, r: number, i: number, n: number) {
-  const theta = (i * 2 * Math.PI) / n - Math.PI / 2;
-  return {
-    x: center.x + Math.cos(theta) * r,
-    y: center.y + Math.sin(theta) * r,
-  };
+function label(name: string, expanded: boolean) {
+  const parts = name.trim().split(/\s+/);
+  const first = parts[0],
+    last =
+      parts.length > 1
+        ? Array.from(parts[parts.length - 1])[0].toUpperCase()
+        : "";
+  return expanded
+    ? first + (last ? " " + last + "." : "")
+    : ((Array.from(first)[0] || "") + last).toUpperCase();
 }
+type Box = Point & { width: number; height: number };
 function GraphNode({
   p,
   last,
@@ -115,7 +112,7 @@ function GraphNode({
                 className="miniAvatar"
                 style={{ background: tint(circles(p)[0]) }}
               >
-                {initials(p.name)}
+                {label(p.name, false)}
               </span>
               <div>
                 <b>{p.name}</b>
@@ -206,93 +203,124 @@ export function NetworkGraph({
       )
     : [];
   const sharedIds = new Set(shared.map((p) => p.id));
-  const radius = pair
-    ? 164
-    : visible.length < 2
-      ? 185
-      : visible.length <= 3
-        ? 103
-        : 82;
-  const centers = visible.map((name, i) => {
-    const a =
-      (2 * Math.PI * i) / visible.length -
-      (visible.length === 2 ? 0 : Math.PI / 2);
-    return {
-      name,
-      x: pair
-        ? 213 + 214 * i
-        : visible.length === 1
-          ? 320
-          : 320 + Math.cos(a) * 202,
-      y:
-        visible.length <= 2
-          ? 240
-          : 240 + Math.sin(a) * (visible.length === 3 ? 112 : 139),
-    };
-  });
-  const points = new Map<string, Point>();
+  const canvas = useRef<SVGSVGElement>(null);
+  const [fitScale, setFitScale] = useState(1);
+  useLayoutEffect(() => {
+    const svg = canvas.current;
+    if (!svg) return;
+    const observer = new ResizeObserver(([{ contentRect: r }]) => {
+      if (r.width && r.height)
+        setFitScale(Math.min(r.width / 640, r.height / 480));
+    });
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [!!people.length]);
+  const scale = fitScale * camera.z;
+  const points = new Map<string, Box>();
   const nodes: Row[] = [];
-  function place(
-    rows: Row[],
-    center: Point,
-    r: number,
-    max: number,
-    vertical = false,
-  ) {
-    const count = Math.min(rows.length, max);
-    for (let i = 0; i < count; i++) {
-      const p = rows[i];
-      const pt = vertical
-        ? {
-            x: center.x,
-            y:
-              center.y +
-              (i - (count - 1) / 2) *
-                Math.min(80, 232 / Math.max(1, count - 1)),
-          }
-        : count === 1
-          ? center
-          : orbit(
-              center,
-              r * (count > 8 && i >= 8 ? 0.48 : 1),
-              i % 8,
-              i >= 8 ? count - 8 : Math.min(count, 8),
-            );
-      nodes.push(p);
-      points.set(p.id, pt);
-    }
-  }
   const byDegree = (a: Row, b: Row) =>
     graph.get(b.id)!.size - graph.get(a.id)!.size;
+  // Keep the grid stable during zoom. Only labels and tile dimensions adapt.
+  function place(rows: Row[], box: Box, columns: number, limit: number) {
+    const n = Math.min(rows.length, limit);
+    if (!n) return;
+    const cols = Math.min(columns, n),
+      lines = Math.ceil(n / cols);
+    const dx = Math.min(194, box.width / cols),
+      dy = Math.min(88, box.height / lines);
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / cols),
+        count = Math.min(cols, n - row * cols);
+      const p = rows[i];
+      nodes.push(p);
+      points.set(p.id, {
+        x: box.x + ((i % cols) - (count - 1) / 2) * dx,
+        y: box.y + (row - (lines - 1) / 2) * dy,
+        width: dx - 14,
+        height: Math.min(dy - 10, 46),
+      });
+    }
+  }
+  const panels: (Box & { name: string; shared: boolean; total: number })[] = [];
   if (selected) {
-    place([selected], home, 0, 1);
     const friends = people.filter((p) => near?.has(p.id));
-    if (friends.length === 1) place(friends, { x: 320, y: 105 }, 0, 1);
-    else place(friends.slice(0, 8), home, 119, 8);
-    const outer = friends.slice(8, 24);
-    outer.forEach((p, i) =>
-      place([p], orbit(home, 192, i, outer.length), 0, 1),
-    );
-  } else if (!visible.length)
-    place([...relevant].sort(byDegree), home, 164, 14);
-  else {
-    for (const [i, c] of centers.entries()) {
-      const rows = groups
-        .get(c.name)!
+    place([selected], { ...home, width: 160, height: 62 }, 1, 1);
+    for (const side of [0, 1]) {
+      const rows = friends.filter((_, i) => i % 2 === side);
+      place(
+        rows,
+        { x: side ? 525 : 115, y: 240, width: 222, height: 460 },
+        rows.length > 8 ? 2 : 1,
+        12,
+      );
+    }
+  } else if (!visible.length) {
+    place(relevant.sort(byDegree), { ...home, width: 620, height: 460 }, 4, 32);
+  } else {
+    const sections = visible.map((name) => ({
+      name,
+      shared: false,
+      total: groups.get(name)!.length,
+      rows: groups
+        .get(name)!
         .filter((p) =>
           pair
             ? !sharedIds.has(p.id)
-            : visible.find((g) => memberships.get(p.id)!.includes(g)) ===
-              c.name,
-        );
-      place(
-        rows.sort(byDegree),
-        pair ? { x: i ? 465 : 175, y: 240 } : c,
-        pair ? 81 : radius * 0.66,
-        visible.length > 2 ? 8 : 12,
+            : visible.find((g) => memberships.get(p.id)!.includes(g)) === name,
+        )
+        .sort(byDegree),
+    }));
+    if (pair && shared.length)
+      sections.splice(1, 0, {
+        name: "Shared",
+        shared: true,
+        total: shared.length,
+        rows: shared,
+      });
+    const cols =
+      sections.length > 4 ? 3 : sections.length === 4 ? 2 : sections.length;
+    const lines = Math.ceil(sections.length / cols);
+    // Give denser rows more of the canvas while leaving room for every group.
+    const load = (start: number) =>
+      Math.max(
+        2,
+        ...sections
+          .slice(start, start + cols)
+          .map((s) => Math.min(8, s.rows.length)),
       );
-    }
-    if (pair) place(shared, home, 0, 5, true);
+    const split = lines === 1 ? 464 : 232 + (load(0) - load(cols)) * 10;
+    sections.forEach(({ name, shared, total, rows }, i) => {
+      const row = Math.floor(i / cols),
+        count = Math.min(cols, sections.length - row * cols);
+      const w = 624 / count,
+        h = row === 0 ? split : 464 - split;
+      const panel = {
+        name,
+        shared,
+        total,
+        x: 8 + w * ((i % cols) + 0.5),
+        y: 8 + (row === 0 ? 0 : split) + h / 2,
+        width: w - 12,
+        height: h - 12,
+      };
+      panels.push(panel);
+      const maxRows = Math.floor((panel.height - 46) / 43);
+      let columns = 2;
+      if (count === 1)
+        columns = rows.length > 32 ? 5 : rows.length > 18 ? 4 : 3;
+      if (count === 3 && rows.length <= maxRows) columns = 1;
+      place(
+        rows,
+        {
+          ...panel,
+          y: panel.y + 18,
+          width: panel.width - 12,
+          height: panel.height - 46,
+        },
+        columns,
+        columns * maxRows,
+      );
+    });
   }
   const edges = nodes.flatMap((p) =>
     Array.from(graph.get(p.id)!.keys())
@@ -369,30 +397,25 @@ export function NetworkGraph({
             onChange={person}
           />
         </div>
-        <div className="graphFilters">
-          <button
-            aria-pressed={!filters.length && !selected}
-            onClick={() => choose([])}
-          >
-            All
-          </button>
-          {names.map((n) => (
+        <div className="graphToolbar">
+          <div className="graphFilters">
             <button
-              key={n}
-              aria-pressed={!selected && filters.includes(n)}
-              onClick={() => toggle(n)}
+              aria-pressed={!filters.length && !selected}
+              onClick={() => choose([])}
             >
-              <i style={{ background: circleColor(n) }} />
-              {n} <small>{groups.get(n)!.length}</small>
+              All
             </button>
-          ))}
-        </div>
-        {!nodes.length && (
-          <p>
-            Add people to circles or record connections to build your graph.
-          </p>
-        )}
-        <div className="mapScene" hidden={!nodes.length} ref={scene}>
+            {names.map((n) => (
+              <button
+                key={n}
+                aria-pressed={!selected && filters.includes(n)}
+                onClick={() => toggle(n)}
+              >
+                <i style={{ background: circleColor(n) }} />
+                {n} <small>{groups.get(n)!.length}</small>
+              </button>
+            ))}
+          </div>
           <div className="mapTools">
             {selected && (
               <button title="Back to circles" onClick={() => person("")}>
@@ -421,7 +444,15 @@ export function NetworkGraph({
               <Maximize2 />
             </button>
           </div>
+        </div>
+        {!nodes.length && (
+          <p>
+            Add people to circles or record connections to build your graph.
+          </p>
+        )}
+        <div className="mapScene" hidden={!nodes.length} ref={scene}>
           <svg
+            ref={canvas}
             className="networkCanvas"
             data-zoom={camera.z > 1}
             viewBox={[
@@ -455,33 +486,49 @@ export function NetworkGraph({
               });
             }}
           >
-            {!selected &&
-              centers.map((c) => (
+            {panels.map((c) => {
+              const color = c.shared ? "var(--blue)" : circleColor(c.name);
+              const title = c.name + " · " + c.total;
+              const font = Math.min(21, Math.max(14, 15 / scale));
+              return (
                 <g
-                  key={c.name}
-                  className="bubble"
-                  {...keyAction(() => toggle(c.name))}
-                  aria-label={"Filter " + c.name}
+                  key={String(c.shared) + c.name}
+                  className="groupBox"
+                  {...(c.shared ? {} : keyAction(() => toggle(c.name)))}
+                  aria-label={c.shared ? "Shared members" : "Filter " + c.name}
                 >
-                  <circle
-                    cx={c.x}
-                    cy={c.y}
-                    r={radius}
-                    fill={circleColor(c.name)}
-                    fillOpacity=".13"
-                    stroke={circleColor(c.name)}
-                    strokeOpacity=".64"
-                    strokeWidth="2"
+                  <rect
+                    x={c.x - c.width / 2}
+                    y={c.y - c.height / 2}
+                    width={c.width}
+                    height={c.height}
+                    rx={10}
+                    fill={color}
+                    fillOpacity=".08"
+                    stroke={color}
+                    strokeOpacity=".58"
+                    strokeWidth="1.5"
                   />
-                  <text x={c.x} y={c.y - radius + 5}>
-                    {c.name.length > 16 ? c.name.slice(0, 15) + "…" : c.name}
+                  <text x={c.x} y={c.y - c.height / 2 + 24} fontSize={font}>
+                    {title.length * font * 0.59 > c.width - 16
+                      ? c.name.slice(
+                          0,
+                          Math.max(
+                            4,
+                            Math.floor((c.width - 16) / font / 0.59) - 6,
+                          ),
+                        ) +
+                        "… · " +
+                        c.total
+                      : title}
                   </text>
                 </g>
-              ))}
+              );
+            })}
             {!selected &&
               !pair &&
               nodes.map((p) =>
-                centers
+                panels
                   .filter((c) => memberships.get(p.id)!.includes(c.name))
                   .slice(1)
                   .map((c) => (
@@ -490,7 +537,7 @@ export function NetworkGraph({
                       x1={points.get(p.id)!.x}
                       y1={points.get(p.id)!.y}
                       x2={c.x}
-                      y2={c.y}
+                      y2={c.y - c.height / 2 + 34}
                       stroke={circleColor(c.name)}
                       strokeWidth="2"
                       strokeDasharray="4 5"
@@ -510,9 +557,17 @@ export function NetworkGraph({
             {nodes.map((p) => {
               const pos = points.get(p.id)!,
                 colors = memberships.get(p.id)!.map(circleColor),
-                n = colors.length;
-              const r =
-                focus === p.id ? 31 : visible.length > 2 && !selected ? 17 : 20;
+                expanded = pos.width * scale >= 84 && pos.height * scale >= 20,
+                width = expanded
+                  ? Math.min(pos.width, 168 / scale)
+                  : Math.min(pos.width, 72),
+                height = Math.min(pos.height, Math.max(26, 38 / scale)),
+                text = label(p.name, expanded),
+                font = Math.min(
+                  height * 0.52,
+                  Math.max(10, (expanded ? 14 : 15) / scale),
+                ),
+                available = width - 16;
               return (
                 <GraphNode
                   p={p}
@@ -526,34 +581,40 @@ export function NetworkGraph({
                   transform={"translate(" + pos.x + "," + pos.y + ")"}
                   {...keyAction(() => visit(p.id))}
                 >
-                  <circle
-                    r={r}
+                  <rect
+                    x={-width / 2}
+                    y={-height / 2}
+                    width={width}
+                    height={height}
+                    rx={6}
                     fill="var(--surface)"
-                    stroke="var(--input)"
-                    strokeWidth="4"
+                    stroke={focus === p.id ? "var(--blue)" : "var(--input)"}
+                    strokeWidth={focus === p.id ? 3 : 1.5}
                   />
-                  {colors.map((c, i) => (
-                    <circle
+                  {colors.map((color, i) => (
+                    <rect
                       key={i}
-                      r={r}
-                      fill="none"
-                      stroke={c}
-                      strokeWidth="4"
-                      pathLength={n}
-                      strokeDasharray={"1 " + (n - 1)}
-                      strokeDashoffset={-i}
+                      x={-width / 2 + 3}
+                      y={-height / 2 + 4 + (i * (height - 8)) / colors.length}
+                      width={4}
+                      height={(height - 8) / colors.length}
+                      rx={1}
+                      fill={color}
                     />
                   ))}
-                  <circle r={Math.max(r, 23)} fill="transparent" />
-                  <text y="5">{initials(p.name)}</text>
-                  {((selected && nodes.length <= 10) ||
-                    (!selected &&
-                      nodes.length <= 10 &&
-                      visible.length <= 2)) && (
-                    <text className="nodeName" y={r + 17}>
-                      {p.name.split(" ")[0].slice(0, 12)}
-                    </text>
-                  )}
+                  <text
+                    x={2}
+                    y={font * 0.34}
+                    fontSize={font}
+                    textLength={
+                      text.length * font * 0.64 > available
+                        ? available
+                        : undefined
+                    }
+                    lengthAdjust="spacingAndGlyphs"
+                  >
+                    {text}
+                  </text>
                 </GraphNode>
               );
             })}
@@ -567,7 +628,7 @@ export function NetworkGraph({
             </button>
           )}
           <span>━━ Recorded connection</span>
-          <span>◉ Circle membership</span>
+          <span>▌ Circle membership</span>
           {!selected && !pair && <span>┄ Other circle</span>}
         </div>
         <p>

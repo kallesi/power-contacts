@@ -38,8 +38,15 @@
   margin: 0;
   width: 42%;
 }
+.graphToolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
 .graphFilters {
-  padding: 10px 0;
+  min-width: 0;
+  padding: 4px 0;
   overflow: auto;
   scrollbar-width: thin;
 }
@@ -75,10 +82,8 @@
   overflow: hidden;
 }
 .mapTools {
-  position: absolute;
-  right: 9px;
-  top: 9px;
-  z-index: 1;
+  margin-left: auto;
+  flex: none;
   gap: 3px;
   background: var(--surface);
   padding: 3px;
@@ -108,9 +113,9 @@
   cursor: pointer;
   outline: none;
 }
-.networkCanvas [role="button"]:is(:focus-visible, :hover) circle:first-of-type {
+.networkCanvas [role="button"]:is(:focus-visible, :hover) rect:first-of-type {
   stroke: var(--blue);
-  stroke-width: 7;
+  stroke-width: 3;
   stroke-opacity: 1;
 }
 .networkCanvas text {
@@ -119,19 +124,14 @@
   text-anchor: middle;
   pointer-events: none;
 }
-.networkCanvas .bubble text,
-.networkCanvas .nodeName {
+.networkCanvas .graphNode text {
+  font-weight: 600;
+}
+.networkCanvas .groupBox text {
   paint-order: stroke;
-  stroke-width: 6px;
   stroke: var(--shade);
+  stroke-width: 4px;
   stroke-linejoin: round;
-}
-.bubble text {
-  font-size: 19px;
-}
-.graphNode .nodeName {
-  font-weight: 500;
-  font-size: 16px;
 }
 .networkCanvas line {
   pointer-events: none;
@@ -312,13 +312,7 @@
   .graphPage .graphMain {
     padding: 10px;
   }
-  .mapScene {
-    padding-top: 32px;
-  }
-  .mapTools {
-    right: 4px;
-    top: 3px;
-  }
+
   .mapTools button {
     min-height: 32px;
   }
@@ -335,10 +329,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .graphNode,
-  .bubble {
+  .groupBox {
     animation: appearGraph 0.28s ease-out;
   }
-  .graphNode circle {
+  .graphNode rect:first-of-type {
     transition: stroke-width 0.16s;
   }
   @keyframes appearGraph {
@@ -350,11 +344,8 @@
     }
   }
 }
-.graphNode circle:last-of-type {
-  stroke: none;
-}
-.mapScene .graphNode:focus-visible circle:first-of-type {
-  stroke-width: 10;
+.mapScene .graphNode:focus-visible rect:first-of-type {
+  stroke-width: 4;
 }
 @media (max-width: 740px) {
   .graphHeading .picker {
@@ -362,12 +353,6 @@
   }
   .graphMain .graphFilters button {
     min-height: 36px;
-  }
-  .graphMain .bubble text {
-    font-size: 21px;
-  }
-  .graphMain .nodeName {
-    font-size: 18px;
   }
   .cardPaths .ego .knownPeople {
     max-height: 48dvh;
@@ -382,9 +367,9 @@
     align-items: start;
   }
 }
-.graphNode[aria-pressed="true"] circle:first-of-type {
+.graphNode[aria-pressed="true"] rect:first-of-type {
   stroke: var(--blue);
-  stroke-width: 11;
+  stroke-width: 3;
   filter: drop-shadow(0 2px 6px #2374cd77);
 }
 .nodePreview {

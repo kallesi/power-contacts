@@ -48,7 +48,14 @@ with sync_playwright() as pw:
     assert not card.get_by_text('Plan a follow-up').count()
     section('Graph')
     assert p.locator('.networkEdge').count()>0
+    name = p.get_by_role('button',name='Explore Amelia Chen').locator('text')
+    assert name.text_content()=="AC"
+    p.get_by_title('Zoom in').tap()
+    assert name.text_content()=='Amelia C.'
+    p.get_by_title('Fit graph').tap()
+    assert name.text_content()=='AC'
     p.locator('.overlaps button').first.tap()
+    assert 'Shared' in p.locator('.groupBox').nth(1).text_content()
     assert p.locator('.mapRoster button').count()==2
     p.get_by_title('Zoom in').tap()
     assert p.locator('.networkCanvas').get_attribute('data-zoom')=='true'

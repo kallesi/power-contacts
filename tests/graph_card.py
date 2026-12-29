@@ -22,6 +22,8 @@ with sync_playwright() as pw:
     node("Unassigned Test").wait_for()
     p.get_by_title("Back to circles").click()
     amelia=node('Amelia Chen')
+    assert not p.locator('.networkCanvas circle').count()
+    assert amelia.locator('text').text_content()=='Amelia C.'
     amelia.hover()
     tip=p.get_by_role('tooltip')
     assert 'Amelia Chen' in tip.inner_text() and 'Linear' in tip.inner_text()
