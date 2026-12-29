@@ -51,10 +51,12 @@ import {
   nextPrompt,
 } from "./prompts";
 
-import { Dashboard, Calendar, Relationship } from "./network";
+import { NetworkHub } from "./hub";
+import { Calendar, Relationship } from "./network";
 import { interaction, shift } from "./metrics";
 
 import "./theme.css";
+import "./hub.css";
 const filters = ["All contacts", "Favorites", "Reminders", "Reconnect"];
 const icons = [Users, Star, Bell, Clock3];
 const colors = [
@@ -593,7 +595,12 @@ function App({ stored }: { stored?: Packet }) {
             visit={openPerson}
           />
         ) : page === "Network" ? (
-          <Dashboard
+          <NetworkHub
+            all={all}
+            busy={busy}
+            save={edit}
+            openEntry={editEvent}
+            notify={tell}
             events={events}
             people={people}
             visit={openPerson}
@@ -1434,7 +1441,7 @@ function App({ stored }: { stored?: Packet }) {
                   </>
                 ) : (
                   <>
-                    {page === "Calendar" ? (
+                    {page === "Calendar" || page === "Network" ? (
                       <label>
                         Contact
                         <select

@@ -155,5 +155,31 @@ export function sample() {
   });
   change(db, "10", { cadence: "7", ask: "How did opening weekend go?" });
   change(db, "4", { cadence: "28", ask: "What are you shooting this spring?" });
+  change(db, "0", {
+    seeksChoices: "Photography|Marketing",
+    providesChoices: "Product design",
+  });
+  change(db, "4", { providesChoices: "Photography" });
+  change(db, "1", {
+    seeksChoices: "Fundraising",
+    providesChoices: "Mentoring",
+  });
+  change(db, "5", { providesChoices: "Fundraising|Investing" });
+  change(db, "7", { providesChoices: "Marketing" });
+  change(db, "12", { seeksChoices: "Product design" });
+  change(db, "exampleIntro", {
+    kind: "intro",
+    a: "3",
+    b: "9",
+    reason: "Speaking together at a product meetup",
+    okA: date(-2),
+    started: date(-3),
+  });
+  change(db, "exampleLink", {
+    kind: "link",
+    a: "3",
+    b: "5",
+    label: "Classmates",
+  });
   return db;
 }

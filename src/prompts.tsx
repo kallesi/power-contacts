@@ -23,6 +23,20 @@ const sections = [
   ["Connection", Handshake],
   ["Follow-up", MessageCircle],
 ] as const;
+const topics = [
+  "Mentoring",
+  "Hiring",
+  "Career advice",
+  "Fundraising",
+  "Investing",
+  "Public speaking",
+  "Product design",
+  "Marketing",
+  "Engineering",
+  "Partnerships",
+  "Relocation",
+  "Photography",
+];
 const groups = [
   {
     key: "personality",
@@ -113,6 +127,22 @@ const groups = [
       "Moving",
       "Creative project",
     ],
+  },
+  {
+    key: "seeks",
+    title: "What help are they looking for?",
+    label: "Looking for",
+    icon: Target,
+    tab: 1,
+    options: topics,
+  },
+  {
+    key: "provides",
+    title: "What have they offered to help with?",
+    label: "Can help with",
+    icon: Handshake,
+    tab: 1,
+    options: topics,
   },
   {
     key: "ask",
