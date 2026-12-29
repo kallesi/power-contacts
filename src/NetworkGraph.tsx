@@ -37,6 +37,35 @@ function label(name: string, expanded: boolean) {
     ? first + (last ? " " + last + "." : "")
     : ((Array.from(first)[0] || "") + last).toUpperCase();
 }
+// Measure unmodified SVG text once per name and font size. The tile can
+// change width without stretching the glyphs or measuring a shortened label.
+function ContactLabel({
+  name,
+  expanded,
+  font,
+  available,
+  offset,
+}: {
+  name: string;
+  expanded: boolean;
+  font: number;
+  available: number;
+  offset: number;
+}) {
+  const ref = useRef<SVGTextElement>(null);
+  const [natural, setNatural] = useState(0);
+  useLayoutEffect(() => {
+    setNatural(ref.current!.getComputedTextLength());
+  }, []);
+  const fit = natural > available ? available / natural : 1;
+  const compact = expanded && fit < 0.85;
+  const size = compact ? font : font * fit;
+  return (
+    <text ref={ref} x={offset} y={size * 0.35} fontSize={size}>
+      {label(name, expanded && !compact)}
+    </text>
+  );
+}
 type Box = Point & { width: number; height: number };
 function GraphNode({
   p,
@@ -572,12 +601,9 @@ export function NetworkGraph({
                   ? Math.min(pos.width, 168 / scale)
                   : Math.min(pos.width, 72),
                 height = Math.min(pos.height, Math.max(26, 38 / scale)),
-                text = label(p.name, expanded),
-                font = Math.min(
-                  height * 0.52,
-                  Math.max(10, (expanded ? 14 : 15) / scale),
-                ),
-                available = width - 16;
+                font = Math.min(height * 0.52, 13 / scale),
+                offset = colors.length ? 3.5 : 0,
+                available = width - 2 * offset - Math.min(10, 8 / scale);
               return (
                 <GraphNode
                   p={p}
@@ -612,19 +638,14 @@ export function NetworkGraph({
                       fill={color}
                     />
                   ))}
-                  <text
-                    x={2}
-                    y={font * 0.34}
-                    fontSize={font}
-                    textLength={
-                      text.length * font * 0.64 > available
-                        ? available
-                        : undefined
-                    }
-                    lengthAdjust="spacingAndGlyphs"
-                  >
-                    {text}
-                  </text>
+                  <ContactLabel
+                    key={JSON.stringify([p.name, expanded, font])}
+                    name={p.name}
+                    expanded={expanded}
+                    font={font}
+                    available={available}
+                    offset={offset}
+                  />
                 </GraphNode>
               );
             })}

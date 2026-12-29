@@ -25,6 +25,21 @@ with sync_playwright() as pw:
     assert p.locator('.groupBox circle').count()==4
     assert not p.locator('.graphNode circle').count()
     assert amelia.locator('text').text_content()=='Amelia C.'
+    def check_labels():
+        assert p.locator('.graphNode').evaluate_all('''nodes => nodes.length && nodes.every(node => {
+            const text = node.querySelector('text');
+            const tile = node.querySelector('rect').getBoundingClientRect();
+            const strip = node.querySelector('rect + rect')?.getBoundingClientRect();
+            const left = strip?.right ?? tile.left;
+            const box = text.getBoundingClientRect();
+            return !text.hasAttribute('textLength') && !text.hasAttribute('lengthAdjust')
+                && box.left >= left && box.right <= tile.right
+                && Math.abs(box.left + box.right - left - tile.right) < 2;
+        })''')
+    check_labels()
+    p.get_by_title('Zoom in').click()
+    check_labels()
+    p.get_by_title('Fit graph').click()
     amelia.hover()
     tip=p.get_by_role('tooltip')
     assert 'Amelia Chen' in tip.inner_text() and 'Linear' in tip.inner_text()
