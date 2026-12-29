@@ -3,6 +3,8 @@ import type { Keys } from "./data";
 const storage = createStore("power-contacts-session", "session");
 const utf8 = new TextEncoder();
 export type Session = {
+  worker?: string;
+  ticket?: string;
   token: string;
   expires: number;
   sub: string;
@@ -51,7 +53,7 @@ export async function readSession(
     if (
       current.client === client &&
       current.sub === sub &&
-      current.expires > Date.now() &&
+      (current.expires > Date.now() || current.ticket) &&
       current.token
     )
       return current;

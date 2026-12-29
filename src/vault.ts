@@ -31,8 +31,8 @@ export async function sync(db: DB, pass: string, action: string) {
   await save(db);
   if (account) {
     localStorage.pcAccount = account.sub;
-    await google.remember(keys);
   }
+  await google.remember(keys);
   localStorage.pcSynced = new Date().toISOString();
   return db;
 }

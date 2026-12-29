@@ -1,5 +1,7 @@
 """Run after npm run build. No real credentials."""
-import json
+import json, os
+worker=os.getenv("WORKER_TEST")
+renewals=[]
 from playwright.sync_api import sync_playwright
 files={}
 person={'resourceName':'people/abc','names':[{'displayName':'Test Person'}],'metadata':{'sources':[{'type':'CONTACT','etag':'revision'}]},'urls':[{'value':'https://linkedin.com/in/test-person'}],'phoneNumbers':[{'value':'040 1234567','canonicalForm':'+358401234567'}]}
@@ -10,7 +12,17 @@ def mock(route):
     req=route.request
     url=req.url
     if 'accounts.google.com/gsi' in url:
-        return route.fulfill(content_type='application/javascript',body="""window.google={accounts:{oauth2:{initTokenClient:({callback,scope})=>({requestAccessToken:()=>callback({scope,access_token:'mock-private-token',expires_in:3600})})}}}""")
+        return route.fulfill(content_type='application/javascript',body="""window.google={accounts:{oauth2:{initCodeClient:({callback})=>({requestCode:()=>callback({code:'popup-code'})}),initTokenClient:({callback,scope})=>({requestAccessToken:()=>callback({scope,access_token:'mock-private-token',expires_in:3600})})}}}""")
+    if 'workers.dev' in url:
+        body=req.post_data_json
+        assert worker and body['client']=='123-foo.apps.googleusercontent.com'
+        if 'code' in body:
+            assert body['code']=='popup-code'
+            grants.append(1)
+        else:
+            assert body['ticket']=='opaque-device-ticket'
+            renewals.append(1)
+        return route.fulfill(json=dict(token='mock-private-token',ticket='opaque-device-ticket',expiresIn=3600,sub='1',email='unit@example.org'))
     if 'googleapis.com' not in url:
         return route.continue_()
     if 'userinfo' in url:
@@ -77,7 +89,10 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         click('Get started')
         click('Set up Google sync')
         p.fill('input[name=client]','123-foo.apps.googleusercontent.com')
+        if worker:
+            p.fill('input[name=worker]','https://auth.personal.workers.dev')
         click('Save client ID')
+        p.locator('input[name=pass]').wait_for()
         for field in p.locator('input[type=password]').all():
             field.fill('example passphrase')
         click('Open existing Drive vault' if restore else 'Continue with Google')
@@ -118,11 +133,13 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             p.goto(url)
             for update in (False, True):
                 if update:
-                    worker = site / 'sw.js'
-                    worker.write_text(worker.read_text().replace("const key='power-contacts-", "const key='power-contacts-new-"))
+                    sw_file = site / 'sw.js'
+                    sw_file.write_text(sw_file.read_text().replace("const key='power-contacts-", "const key='power-contacts-new-"))
                     click('Settings')
                     click('Update app')
                 p.get_by_text('Unlock Power Contacts').wait_for()
+                if worker:
+                    p.evaluate('''() => {const now=Date.now; Date.now=()=>now()+7200000}''')
                 p.fill('input[name=pass]','example passphrase')
                 click('Unlock')
                 click('Settings')
@@ -130,6 +147,9 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
                 p.locator('form').wait_for(state='hidden')
                 assert len(grants)==1
             click('Settings')
+            if worker:
+                assert len(renewals)==1
+                assert 'opaque-device-ticket' not in p.evaluate('JSON.stringify(localStorage)')
             click('Sign out of Google on this device')
             p.reload()
             p.fill('input[name=pass]','example passphrase')

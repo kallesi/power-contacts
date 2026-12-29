@@ -24,13 +24,17 @@ When logging an interaction or scheduling a reminder, tap a suggestion and a rel
 
 Open the published site in Safari on iPhone and use Share → Add to Home Screen. In Chrome or Edge, choose Install from the browser menu. Open the installed app before setting up the vault. Some browsers isolate installed apps from ordinary tabs. Let the first online load finish before going offline.
 
+## Stay connected across sessions
+
+[Deploy a personal Cloudflare Worker](worker/README.md) to automatically renew Google access when needed, including after app updates. Each device requires an initial connection. For external apps, Google Testing generally limits refresh tokens to seven days with these scopes.
+
 ## Set up Google sync from scratch
 
 You need one Google Cloud project and **one Web application client ID shared across your devices**. No application server, service account, billing project or client secret is needed for normal personal use within free quotas.
 
 1. In [Cloud Console](https://console.cloud.google.com/projectcreate), create and select a project, for example Power Contacts.
 2. Enable the [Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and [People API](https://console.cloud.google.com/apis/library/people.googleapis.com).
-3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure branding with app name and support email. For a personal Gmail account, choose External, leave it in Testing and add your account under Audience → Test users. Public distribution may require verification.
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure branding with app name and support email. For a personal Gmail account, choose External, start in Testing and add your account under Audience → Test users. Public distribution may require verification.
 4. Under Data Access, add openid, userinfo.email, https://www.googleapis.com/auth/drive.appdata and https://www.googleapis.com/auth/contacts.
 5. Under [Clients](https://console.cloud.google.com/auth/clients), create a **Web application**. Add the authorized JavaScript origin `https://kallesi.github.io` with no trailing slash or repository path. For a fork, use your own origin. For local development add `http://localhost:5173`. Popup authorization needs no redirect URI.
 6. Copy only the public ID ending in `.apps.googleusercontent.com`. In Power Contacts choose **Get started → Set up Google sync**, or **Settings → Set up Google OAuth** for an existing local vault. Paste the ID and save. Allow popups.
@@ -43,7 +47,7 @@ The client ID is saved per browser. To preconfigure a deployment, set VITE_GOOGL
 ## Storage and security
 
 - A passphrase derives a non-exportable AES-256-GCM key using Web Crypto PBKDF2-SHA256 with a random 16-byte salt and 600,000 iterations. Every save uses a fresh 96-bit IV. Encrypted snapshots are stored in IndexedDB and optionally in Drive's appDataFolder. The Google access token is encrypted separately in IndexedDB with the vault key and bound to this device’s configured client and account. It is excluded from Drive snapshots and backups. Device ID, Google subject, client ID and sync status live in local storage.
-- Use **Settings → Lock vault** or reload when finished. Unlocking after a restart or app update restores a valid Google session. After expiry (typically about an hour) or revocation, use **Sync now** to renew access. Google may prompt again. This static site has no refresh token. Use **Sign out of Google on this device** to clear the saved session and retain your linked vault. With an active token the app syncs while visible, after edits and on resume when dialogs are closed. It does not run a background server.
+- Use **Settings → Lock vault** or reload when finished. Unlocking after a restart or app update restores a valid Google session. Without a Worker, after expiry (typically about an hour) or revocation, use **Sync now** to renew access. Google may prompt again. With a Worker, the device stores an encrypted renewal ticket alongside its access token. Use **Sign out of Google on this device** to clear the saved session and retain your linked vault. With an active token the app syncs while visible, after edits and on resume when dialogs are closed. It does not run a background server.
 - Each device writes one snapshot. Sync downloads all snapshots and merges fields by timestamp with a deterministic tie breaker. Keep device clocks accurate. Separate notes are independent records. Concurrent edits of the same field can lose one value. Deletions are tombstones, not secure erasure. This approach targets personal datasets and transfers whole snapshots.
 - **Keep encrypted backups.** Export under Settings and restore from Get started with the original passphrase. Browser storage can be evicted. Removing site data, losing access to the project or deleting Drive app data may lose the only copy. There is no password reset. Removing a local vault does not remove cloud copies. Manage access in Google Account and hidden data under Drive → Settings → Manage apps.
 - The unlocked app trusts the delivered JavaScript, the Google Identity Services script, your browser and other sites hosted on the same origin. GitHub Pages project paths share an origin. For stronger isolation, deploy to a dedicated trusted origin. Encryption does not protect an unlocked or compromised client. This project has not undergone an independent security audit.

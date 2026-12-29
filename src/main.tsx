@@ -1,3 +1,4 @@
+import { parseWorker, workerUrl } from "./renewal";
 import { changesFor, type GooglePerson } from "./googleContact";
 import { ContactName } from "./ContactName";
 import { profileUrl, linkedIn, whatsapp } from "./shortcuts";
@@ -431,6 +432,14 @@ function App({ stored }: { stored?: Packet }) {
     const action =
       (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "";
     if (modal === "Google setup") {
+      let worker;
+      try {
+        worker = parseWorker(v.worker);
+      } catch {
+        return fail("Enter the HTTPS address of your own workers.dev Worker.");
+      }
+      if (client !== v.client || worker !== workerUrl()) await disconnect();
+      localStorage.pcWorker = worker;
       localStorage.pcClient = v.client;
       setClient(v.client);
       popup(demo ? "Get started" : "Settings");
@@ -538,7 +547,7 @@ function App({ stored }: { stored?: Packet }) {
       className="link"
       onClick={() => popup("Google setup")}
     >
-      {client ? "Change Google client ID" : "Set up Google OAuth"}
+      {client ? "Google connection settings" : "Set up Google OAuth"}
     </button>
   );
   const r = person;
@@ -1387,7 +1396,9 @@ function App({ stored }: { stored?: Packet }) {
                       <>
                         <p>
                           {online()
-                            ? "Connected to Google Contacts and Drive"
+                            ? workerUrl()
+                              ? "Google connected · Automatic renewal enabled"
+                              : "Connected to Google Contacts and Drive"
                             : localStorage.pcAccount
                               ? "Google linked. Sync to renew access."
                               : "Saved on this device. Connect Google to sync."}
@@ -1546,6 +1557,27 @@ function App({ stored }: { stored?: Packet }) {
                     <p>
                       Use the same client on each device. Never enter a client
                       secret.
+                    </p>
+                    <label>
+                      Cloudflare Worker URL (optional)
+                      <input
+                        name="worker"
+                        type="url"
+                        defaultValue={workerUrl()}
+                        placeholder="https://power-contacts-auth.…workers.dev"
+                      />
+                    </label>
+                    <p>
+                      Use only a Worker you control. It receives authorization
+                      codes and can access Google Contacts and Drive app
+                      storage. Leave blank for short sessions.{" "}
+                      <a
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        href="https://github.com/kallesi/power-contacts/blob/main/worker/README.md"
+                      >
+                        Set up automatic renewal
+                      </a>
                     </p>
                     <button className="primary">Save client ID</button>
                   </>

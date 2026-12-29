@@ -1,0 +1,11 @@
+{
+  "name": "power-contacts-auth",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "APP_ORIGIN": "https://kallesi.github.io" },
+  "secrets": {
+    "required": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "OWNER_EMAIL", "SESSION_KEY"]
+  }
+}

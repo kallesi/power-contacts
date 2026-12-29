@@ -1,3 +1,4 @@
+import { workerUrl, exchange, Reconnect } from "./renewal";
 import { buildUpdate, type GooglePerson } from "./googleContact";
 import { uniqueProfile } from "./shortcuts";
 import {
@@ -21,7 +22,36 @@ import {
 } from "./session";
 let session: Session | undefined;
 export const online = () =>
-  !!session && session.client === configured() && session.expires > Date.now();
+  !!session &&
+  session.client === configured() &&
+  (session.worker || "") === workerUrl() &&
+  (session.expires > Date.now() || !!session.ticket);
+let renewing: Promise<Session> | undefined;
+async function active() {
+  const current = session;
+  if (!current || !online()) throw Error("Reconnect Google to sync.");
+  if (current.expires > Date.now()) return current;
+  if (!current.worker || !current.ticket)
+    throw Error("Reconnect Google to sync.");
+  if (!renewing)
+    renewing = exchange(current.worker, current.client, {
+      ticket: current.ticket,
+    })
+      .then((next) => {
+        if (current !== session || next.sub !== current.sub || !online())
+          throw Error("Google session changed.");
+        return (session = next);
+      })
+      .catch(async (error) => {
+        if (error instanceof Reconnect && current === session)
+          await disconnect();
+        throw error;
+      })
+      .finally(() => {
+        renewing = undefined;
+      });
+  return renewing;
+}
 export async function resume(keys: Keys) {
   session = await readSession(keys, configured(), localStorage.pcAccount);
 }
@@ -43,7 +73,7 @@ export function loadGoogle() {
   document.head.append(script);
 }
 export async function connect() {
-  if (online() && session) return session;
+  if (online()) return active();
   const oauth = (window as any).google?.accounts?.oauth2;
   if (!oauth) {
     loadGoogle();
@@ -51,11 +81,39 @@ export async function connect() {
       "Google sign-in is loading. Check your connection and try again.",
     );
   }
+  const worker = workerUrl(),
+    client = configured();
+  const scopes =
+    "openid email " + scope + "drive.appdata " + scope + "contacts";
+  if (worker) {
+    const code = await new Promise<string>((resolve, reject) => {
+      oauth
+        .initCodeClient({
+          client_id: client,
+          scope: scopes,
+          ux_mode: "popup",
+          include_granted_scopes: false,
+          ...(localStorage.pcAccount
+            ? { login_hint: localStorage.pcAccount }
+            : {}),
+          callback: (r: { code?: string }) =>
+            r.code
+              ? resolve(r.code)
+              : reject(Error("Google authorization was declined.")),
+          error_callback: () =>
+            reject(
+              Error("Sign-in closed or blocked. Allow pop-ups and retry."),
+            ),
+        })
+        .requestCode();
+    });
+    return (session = await exchange(worker, client, { code }));
+  }
   const auth = await new Promise<any>((resolve, reject) => {
     oauth
       .initTokenClient({
         client_id: configured(),
-        scope: "openid email " + scope + "drive.appdata " + scope + "contacts",
+        scope: scopes,
         prompt: localStorage.pcAccount ? "" : "select_account",
         ...(localStorage.pcAccount
           ? { login_hint: localStorage.pcAccount }
@@ -91,14 +149,25 @@ export async function connect() {
   };
   return session;
 }
-async function request(url: string, init: RequestInit = {}) {
-  if (!online() || !session) throw Error("Reconnect Google to sync.");
+async function request(
+  url: string,
+  init: RequestInit = {},
+  retry = true,
+): Promise<any> {
+  const current = await active();
   const r = await fetch(url, {
     ...init,
-    headers: { Authorization: "Bearer " + session.token, ...init.headers },
+    headers: { Authorization: "Bearer " + current.token, ...init.headers },
   });
   if (!r.ok) {
-    if (r.status === 401) await disconnect();
+    if (r.status === 401 && current === session) {
+      if (current.ticket && retry) {
+        current.expires = 0;
+        return request(url, init, false);
+      }
+      await disconnect();
+      throw Error("Choose Sync now to reconnect Google.");
+    }
     if (r.status === 409 || r.status === 412)
       throw Error(
         "Google changed since this review. Reopen Save to Google to compare again.",
