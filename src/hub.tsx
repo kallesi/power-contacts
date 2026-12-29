@@ -71,6 +71,9 @@ function Person({ p, visit }: { p: Row; visit: Props["visit"] }) {
 }
 export function NetworkHub(
   props: Props & {
+    graphContact?: string;
+    graphVisit: (id: string) => void;
+    last: Map<string, string>;
     section: string;
     go: (tab: string) => void;
     circlePanel: React.ReactNode;

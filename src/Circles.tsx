@@ -11,7 +11,6 @@ import {
   ArrowLeft,
   Route,
   Users,
-  ChevronRight,
   UserPlus,
   Bell,
   Clock3,
@@ -620,7 +619,7 @@ export function Circles({
                           : visit(p.id)
                       }
                     >
-                      <span>{p.name[0]}</span>
+                      <span className="memberInitial">{p.name[0]}</span>
                       <div>
                         <b>{p.name}</b>
                         <small>{p.company || p.email || " "}</small>
@@ -634,7 +633,6 @@ export function Circles({
                       ) : (
                         <>
                           <Warmth compact last={last.get(p.id)} />
-                          <ChevronRight />
                         </>
                       )}
                     </button>
@@ -662,7 +660,7 @@ export function Circles({
                           }}
                         >
                           <Route />
-                          Network
+                          <span>Network</span>
                         </button>
                       )
                     )}

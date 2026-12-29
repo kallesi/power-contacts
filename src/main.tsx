@@ -257,7 +257,9 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   }
   const title = filter.replace(/^● /, "");
   const narrowed = Object.values(criteria).some(Boolean);
+  const graphPage = page === "Network" && networkTab === "Graph";
   const person = list.find((r) => r.id === id) || list[0];
+  const graphCard = graphPage && detail && person?.id === id;
   const historyRows = events.filter((e) => e.person === person?.id);
   const locked = modal === "Unlock";
   const inCenter = modal === centerTitle;
@@ -305,7 +307,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     popup("");
   }
   function openPerson(s: string) {
-    view(filters[0]);
+    if (!graphCard || modal) view(filters[0]);
     visit(s);
   }
   function route(name: string) {
@@ -572,7 +574,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       }
       const key = modal === "New contact" ? crypto.randomUUID() : person.id;
       if (await edit(key, { ...v, kind: "person" })) {
-        view(filters[0]);
+        if (!graphCard) view(filters[0]);
         visit(key);
       }
     } else if (v.text) {
@@ -829,8 +831,14 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     <div
       className={
         "app " +
-        (detail && r ? "opened " : "") +
-        (page ? "wide report" : collapsed ? "wide" : "")
+        (detail && r && (!graphPage || graphCard) ? "opened " : "") +
+        (graphCard
+          ? "report graphCard"
+          : page
+            ? "wide report"
+            : collapsed
+              ? "wide"
+              : "")
       }
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -909,7 +917,13 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
           <NetworkHub
             {...networkProps}
             section={networkTab}
-            go={changeNetworkTab}
+            graphContact={graphCard ? person?.id : undefined}
+            graphVisit={visit}
+            last={last}
+            go={(name) => {
+              if (name !== networkTab) show(false);
+              changeNetworkTab(name);
+            }}
             circlePanel={
               <Circles
                 {...circleData}
@@ -1020,12 +1034,9 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     <b>{label}</b>
                     <small>
                       {
-                        [
-                          "91+ days / never",
-                          "31–90 days",
-                          "8–30 days",
-                          "0–7 days",
-                        ][n]
+                        ["1y+ / never", "91d – <1y", "31–90 days", "0–30 days"][
+                          n
+                        ]
                       }
                     </small>
                   </button>
@@ -1165,6 +1176,15 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                 <ArrowLeft />
               </button>
               <strong>Contact record</strong>
+              {graphCard && (
+                <button
+                  className="desk closeGraphCard"
+                  title="Close contact card"
+                  onClick={() => show(false)}
+                >
+                  <X />
+                </button>
+              )}
               <button
                 className="desk"
                 title="Log interaction"
@@ -2213,7 +2233,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   </>
                 ) : (
                   <>
-                    {page === "Calendar" || page === "Network" ? (
+                    {page === "Calendar" ||
+                    (page === "Network" && !graphCard) ? (
                       <label>
                         Contact
                         <Picker

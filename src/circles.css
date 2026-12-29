@@ -133,7 +133,7 @@
   border-bottom: 1px solid var(--line);
   gap: 10px;
 }
-.circleMember > span {
+.circleMember .memberInitial {
   display: grid;
   place-items: center;
   flex: none;
@@ -285,6 +285,9 @@
   scrollbar-gutter: stable;
   overflow-anchor: none;
 }
+.memberList {
+  container-type: inline-size;
+}
 .memberRow {
   display: flex;
   align-items: center;
@@ -403,4 +406,34 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   padding: 2px;
+}
+
+.circleMember > div > :is(b, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app .circleMember .warmth {
+  flex: none;
+  flex-flow: row nowrap;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 76px;
+  font-size: 12px;
+}
+.memberRow .memberPath {
+  margin-left: 5px;
+}
+@container (max-width:365px) {
+  .memberRow .memberPath span {
+    display: none;
+  }
+  .memberRow .memberPath {
+    width: 38px;
+    margin-left: 0;
+  }
+  .memberRow .circleMember {
+    gap: 7px;
+  }
 }

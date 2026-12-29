@@ -38,8 +38,12 @@ test("Reach deduplicates people and respects period boundaries", () => {
 test("Warmth fades by calendar days and defaults to cold without a conversation", () => {
   const today = "2026-03-16";
   assert.equal(heat(undefined, today), 0);
+  assert.equal(heat("2023-03-01", "2024-02-29"), 1);
+  assert.equal(heat("2023-03-01", "2024-03-01"), 0);
   assert.deepEqual(
-    [0, 7, 8, 30, 31, 90, 91].map((n) => heat(shift(today, -n), today)),
-    [3, 3, 2, 2, 1, 1, 0],
+    [0, 30, 31, 90, 91, 364, 365, 366].map((n) =>
+      heat(shift(today, -n), today),
+    ),
+    [3, 3, 2, 2, 1, 1, 0, 0],
   );
 });

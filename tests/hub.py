@@ -54,7 +54,12 @@ with sync_playwright() as pw:
     assert p.locator('.networkCanvas').get_attribute('data-zoom')=='true'
     p.get_by_title('Fit graph').tap()
     p.get_by_role('button',name='Explore Amelia Chen').tap()
-    assert p.locator('.networkEdge').count()==p.locator('.knownPeople .personLink').count()
+    assert p.locator('.nameButton').inner_text()=='Amelia Chen'
+    p.get_by_title('Back',exact=True).tap()
+    p.locator('.networkCanvas').wait_for()
+    assert p.locator('.mapRoster button').count()==2
+    p.get_by_role('button',name='Explore Amelia Chen').tap()
+    p.locator('main .tabs').get_by_text('Network',exact=True).tap()
     p.locator('.knownPeople .pathCircles button').first.tap()
     p.locator('.circleRoster').wait_for()
     section('Outreach')

@@ -1,0 +1,52 @@
+"""Desktop graph, preview, card editing and compact circle meter layout."""
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path='/usr/bin/chromium')
+    p=browser.new_page(viewport={'width':1360,'height':860},color_scheme='dark')
+    p.set_default_timeout(7000)
+    errors=[]
+    p.on('pageerror',lambda e: errors.append(str(e)))
+    p.goto('http://localhost:4173/')
+    p.locator('nav').get_by_text('Network').click()
+    p.locator('.hubNav').get_by_text('Graph').click()
+    def node(name):
+        return p.get_by_role('button',name='Explore '+name,exact=True)
+    amelia=node('Amelia Chen')
+    amelia.hover()
+    tip=p.get_by_role('tooltip')
+    assert 'Amelia Chen' in tip.inner_text() and 'Linear' in tip.inner_text()
+    assert not p.locator('main').is_visible()
+    amelia.click()
+    tip.wait_for(state='hidden')
+    assert p.locator('main .nameButton').inner_text()=='Amelia Chen'
+    assert p.locator('.networkCanvas').is_visible()
+    for w in [1360,1024,768]:
+        p.set_viewport_size(dict(width=w,height=810))
+        assert p.evaluate("['.hubNav','.workspace','main','.cover'].every(sel=>{const el=document.querySelector(sel);return el.scrollWidth<=el.clientWidth+1})"),w
+        assert p.locator('main').bounding_box()['x']>p.locator('.networkCanvas').bounding_box()['x']
+    p.set_viewport_size(dict(width=1360,height=860))
+    p.get_by_text('Add note',exact=True).click()
+    assert not p.locator('input[name=person]').count()
+    p.fill('textarea','Graph card note')
+    p.get_by_text('Save',exact=True).click()
+    p.get_by_text('Graph card note').wait_for()
+    node("Elena García").click()
+    assert p.locator('.nameButton').inner_text()=='Elena García'
+    assert not p.get_by_text('Graph card note').count()
+    p.get_by_title('Close contact card').click()
+    assert not p.locator('main').is_visible()
+    amelia.focus()
+    p.keyboard.press("Shift+Tab")
+    p.keyboard.press("Tab")
+    tip.wait_for()
+    amelia.press('Enter')
+    p.get_by_text('Graph card note').wait_for()
+    p.locator('.hubNav').get_by_text('Circles').click()
+    assert not p.locator('main').is_visible()
+    p.locator('.circleChart button',has_text='Work').click()
+    for w in [1360,768,390,320]:
+        p.set_viewport_size(dict(width=w,height=810))
+        assert p.locator('.memberRow').first.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),w
+        assert p.locator('.circleMember .warmth').first.evaluate('e=>e.offsetHeight<22 && e.scrollWidth<=e.clientWidth+1 && getComputedStyle(e).backgroundColor==="rgba(0, 0, 0, 0)"'),w
+    assert not errors,errors
+    print('Graph hover, keyboard, full card, notes, switching and circle meters passed')

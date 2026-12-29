@@ -44,5 +44,10 @@ export function measure(
 export function heat(last: string | undefined, today: string) {
   if (!last) return 0;
   const age = (Date.parse(today) - Date.parse(last)) / 86400000;
-  return age < 0 ? 0 : age <= 7 ? 3 : age <= 30 ? 2 : age <= 90 ? 1 : 0;
+  if (!Number.isFinite(age) || age < 0) return 0;
+  if (age <= 30) return 3;
+  if (age <= 90) return 2;
+  const anniversary = localDay(last);
+  anniversary.setFullYear(anniversary.getFullYear() + 1);
+  return localDay(today) < anniversary ? 1 : 0;
 }
