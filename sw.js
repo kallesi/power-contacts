@@ -1,6 +1,6 @@
 
-const key='power-contacts-1798539742239'
-self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(["./192.png","./512.png","./app.webmanifest","./index.html","./assets/index-Bg-Lo9s_.css","./assets/index-ZRpxInid.js"].map(url=>new Request(url,{cache:'reload'})))))
+const key='power-contacts-1798540473015'
+self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(["./192.png","./512.png","./app.webmanifest","./index.html","./assets/index-BA8mtc4O.css","./assets/index-BUSXCv5u.js"].map(url=>new Request(url,{cache:'reload'})))))
 self.onmessage=e=>{if(e.data==='APPLY_UPDATE')e.waitUntil(self.skipWaiting())}
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('power-contacts-')&&k!==key).map(k=>caches.delete(k)))).then(()=>clients.claim()))
 self.onfetch=e=>{
