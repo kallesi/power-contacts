@@ -1,3 +1,4 @@
+import { DetailField } from "./DetailField";
 import { parseWorker, workerUrl } from "./renewal";
 import { changesFor, type GooglePerson } from "./googleContact";
 import { ContactName } from "./ContactName";
@@ -56,6 +57,8 @@ import {
 } from "./google";
 import {
   packet,
+  trustDevice,
+  reopen,
   save,
   unlock,
   sync,
@@ -122,9 +125,10 @@ function Avatar({ r }: { r: Row }) {
     </div>
   );
 }
-function App({ stored }: { stored?: Packet }) {
+function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
+  const [trusted, setTrusted] = useState(!!restored);
   const [demo, setDemo] = useState(!stored),
-    [db, setDB] = useState<DB>(() => (stored ? {} : sample())),
+    [db, setDB] = useState<DB>(() => restored ?? (stored ? {} : sample())),
     [id, pick] = useState("0"),
     [detail, show] = useState(false),
     [page, setPage] = useState(""),
@@ -137,7 +141,7 @@ function App({ stored }: { stored?: Packet }) {
     [collapsed, collapse] = useState(false),
     [updateStatus, status] = useState(""),
     [promptTab, promptStart] = useState(0),
-    [modal, dialog] = useState(stored ? "Unlock" : ""),
+    [modal, dialog] = useState(stored && !restored ? "Unlock" : ""),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
     [toast, tell] = useState(""),
@@ -352,6 +356,14 @@ function App({ stored }: { stored?: Packet }) {
         if (action !== "auto" || modal)
           tell(action === "auto" ? "Drive synced" : "Google synced");
       }
+      if (pass && trusted) {
+        try {
+          await trustDevice(true);
+        } catch {
+          setTrusted(false);
+          tell("Could not save device key. Passphrase required next time.");
+        }
+      }
       setDB(next);
       if (action !== "edit" && demo) {
         setDemo(false);
@@ -541,6 +553,32 @@ function App({ stored }: { stored?: Packet }) {
       {c}
     </button>
   ));
+  const trustOption = (
+    <div>
+      <label className="promise">
+        <input
+          type="checkbox"
+          checked={trusted}
+          onChange={async (e) => {
+            const enabled = e.currentTarget.checked;
+            if (!demo && !locked) {
+              try {
+                await trustDevice(enabled);
+              } catch {
+                return fail("Unable to change device access.");
+              }
+            }
+            setTrusted(enabled);
+          }}
+        />
+        Keep me unlocked on this device
+      </label>
+      <small>
+        Anyone using this browser can open your vault. Only enable on a private
+        device.
+      </small>
+    </div>
+  );
   const setup = (
     <button
       type="button"
@@ -573,14 +611,19 @@ function App({ stored }: { stored?: Packet }) {
   }
 
   const reminder = due.find((e) => e.person === r?.id);
-  const info = r
-    ? ([
-        [Phone, "Phone", r.phone],
-        [Mail, "Email", r.email],
-        [MapPin, "Location", r.city],
-        [Link2, "LinkedIn", profile],
-      ] as const)
-    : [];
+  async function saveDetail(field: string, value: string) {
+    const key = r.id;
+    if (!(await edit(key, { [field]: value }))) return false;
+    pick(key);
+    if (q) search("");
+    if (field === "city" && criteria.city) refine({ ...criteria, city: "" });
+    tell(
+      r.googleResource || key.startsWith("google-")
+        ? "Saved locally · Use Save to Google to share"
+        : "Contact updated",
+    );
+    return true;
+  }
   const isContact = modal === "New contact" || modal === "Edit contact";
   const log = (e: Row) => {
     const label = e.done ? "Completed" : e.promise ? "Promise" : e.kind;
@@ -950,7 +993,12 @@ function App({ stored }: { stored?: Packet }) {
             <div className="identity">
               <Avatar r={r} />
               <div className="summary">
-                <ContactName name={r.name} save={rename} busy={busy} />
+                <ContactName
+                  key={r.id}
+                  name={r.name}
+                  save={rename}
+                  busy={busy}
+                />
                 <p>{[r.role, r.company].filter(Boolean).join(" at ")}</p>
                 <div className="chips">
                   {circles(r).map((c) => (
@@ -1086,47 +1134,53 @@ function App({ stored }: { stored?: Packet }) {
                     )}
                   </h3>
                   <section>
-                    {info.map(
-                      ([Icon, label, value]) =>
-                        value && (
-                          <div className="info" key={label}>
-                            <Icon />
-                            <div>
-                              <small>{label}</small>
-                              {label === "LinkedIn" ? (
-                                <a
-                                  href={value}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  View profile
-                                </a>
-                              ) : (
-                                value
-                              )}
-                            </div>
-                            <button
-                              title={"Copy " + label}
-                              onClick={() =>
-                                navigator.clipboard.writeText(value).then(
-                                  () => tell("Copied"),
-                                  () => tell("Clipboard unavailable"),
-                                )
-                              }
-                            >
-                              <Copy />
-                            </button>
-                          </div>
-                        ),
+                    {(
+                      [
+                        [Phone, "Phone", "phone", "tel"],
+                        [Mail, "Email", "email", "email"],
+                        [MapPin, "Location", "city", "text"],
+                      ] as const
+                    ).map(([Icon, label, field, type]) => (
+                      <DetailField
+                        key={r.id + ":" + field}
+                        icon={Icon}
+                        label={label}
+                        type={type}
+                        value={r[field]}
+                        busy={busy}
+                        tell={tell}
+                        save={(value) => saveDetail(field, value)}
+                      />
+                    ))}
+                    {profile && (
+                      <div className="info">
+                        <Link2 />
+                        <div>
+                          <small>LinkedIn</small>
+                          <a href={profile} target="_blank" rel="noreferrer">
+                            View profile
+                          </a>
+                        </div>
+                        <button
+                          title="Copy LinkedIn"
+                          onClick={() =>
+                            navigator.clipboard.writeText(profile).then(
+                              () => tell("Copied"),
+                              () => tell("Clipboard unavailable"),
+                            )
+                          }
+                        >
+                          <Copy />
+                        </button>
+                      </div>
                     )}
-                    {!info.some((a) => a[2]) && (
-                      <button
-                        className="link"
-                        onClick={() => popup("Edit contact")}
-                      >
-                        Add details
-                      </button>
-                    )}
+                    <button
+                      className="link"
+                      onClick={() => popup("Edit contact")}
+                    >
+                      <Pencil />
+                      Edit all details
+                    </button>
                   </section>
                   {reminder && (
                     <>
@@ -1269,7 +1323,7 @@ function App({ stored }: { stored?: Packet }) {
                     </button>
                     <p role="status">
                       {updateStatus ||
-                        "An available update will reload the app and lock your vault."}
+                        "Updates reload the app and keep your device unlock preference."}
                     </p>
                   </>
                 )}
@@ -1466,7 +1520,20 @@ function App({ stored }: { stored?: Packet }) {
                           <Download />
                           Encrypted backup
                         </button>
-                        <button type="button" onClick={() => location.reload()}>
+                        {trustOption}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await trustDevice(false);
+                              location.reload();
+                            } catch {
+                              fail(
+                                "Could not clear the device key. Vault is still unlocked.",
+                              );
+                            }
+                          }}
+                        >
                           <Lock />
                           Lock vault
                         </button>
@@ -1612,6 +1679,7 @@ function App({ stored }: { stored?: Packet }) {
                         />
                       </label>
                     )}
+                    {trustOption}
                     {locked ? (
                       <button className="primary">Unlock</button>
                     ) : (
@@ -1666,6 +1734,7 @@ function App({ stored }: { stored?: Packet }) {
                                 );
                                 rows(next);
                                 await save(next);
+                                await trustDevice(trusted);
                                 location.reload();
                               } catch {
                                 fail(
@@ -1819,7 +1888,13 @@ function App({ stored }: { stored?: Packet }) {
 }
 const root = createRoot(document.getElementById("root")!);
 async function boot() {
-  root.render(<App stored={await packet()} />);
+  const stored = await packet();
+  root.render(
+    <App
+      stored={stored}
+      restored={stored ? await reopen(stored) : undefined}
+    />,
+  );
   return new Promise<void>(() => {});
 }
 if (navigator.locks)

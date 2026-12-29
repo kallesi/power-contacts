@@ -37,7 +37,9 @@ def mock(route):
             assert 'private note' not in req.post_data
             writes.append(req.method)
             if req.method=='PATCH':
-                assert 'updatePersonFields=names&' in url
+                assert 'updatePersonFields=names,phoneNumbers&' in url
+                assert body['phoneNumbers'][0]['value']=='+358409876543'
+                person['phoneNumbers']=[{'value':'+358409876543'}]
                 assert body['metadata']['sources'][0]['etag']=='revision'
                 assert body['names'][0]['unstructuredName']=='New Name'
                 person['names'][0]['displayName']='New Name'
@@ -100,6 +102,10 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         if not restore:
             assert p.locator('.linkedin').get_attribute('href')=='https://www.linkedin.com/in/test-person'
             assert p.locator('.whatsapp').get_attribute('href')=='https://wa.me/358401234567'
+            p.get_by_title('Edit Phone').click()
+            p.fill('input[aria-label=Phone]', '+358409876543')
+            p.get_by_title('Save Phone').click()
+            p.locator('a[href="tel:+358409876543"]').wait_for()
             click('Add note')
             p.fill('textarea','private note')
             click('Save')
@@ -110,6 +116,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
             click('Sync now')
             p.locator('form').wait_for(state='hidden')
             assert p.locator('.nameButton').inner_text()=='New Name'
+            assert p.locator('.whatsapp').get_attribute('href')=='https://wa.me/358409876543'
             click('Save to Google')
             assert writes==[]
             click('Update Google contact')

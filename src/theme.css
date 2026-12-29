@@ -470,3 +470,22 @@ select option {
   color: var(--muted);
   font-size: 12px;
 }
+.info .detailValue {
+  padding: 0;
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 26px;
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.detailValue svg {
+  color: var(--muted);
+  height: 13px;
+}
+.info .nameEditor {
+  padding-block: 4px;
+}
+.info .nameEditor .primary {
+  color: white;
+}

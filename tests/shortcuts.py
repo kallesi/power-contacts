@@ -8,6 +8,11 @@ with sync_playwright() as pw:
     def hit(label):
         p.get_by_text(label,exact=True).filter(visible=True).last.click()
     hit('Amelia Chen')
+    for label,value in [('Email','test@example.org'),('Location','Helsinki')]:
+        p.get_by_title('Edit '+label).click()
+        p.fill('input[aria-label='+label+']',value)
+        p.get_by_title('Save '+label).click()
+        p.get_by_title('Edit '+label).get_by_text(value).wait_for()
     assert p.locator('.whatsapp').get_attribute('href')=='https://wa.me/14155550128'
     assert not p.locator('.linkedin').count()
     hit('Add note')

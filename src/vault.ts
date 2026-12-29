@@ -4,6 +4,24 @@ import * as google from "./google";
 const store = createStore("power-contacts-v1", "db");
 export const packet = () => get<Packet>("vault", store);
 let keys: Keys;
+// IndexedDB can clone a non-exportable CryptoKey. Keep it outside all snapshots.
+export async function trustDevice(enabled: boolean) {
+  if (!enabled) return del("device-key", store);
+  await set("device-key", keys, store);
+}
+export async function reopen(p: Packet) {
+  try {
+    const saved = await get<Keys>("device-key", store);
+    if (!saved) return;
+    const db = await open(saved, p);
+    keys = saved;
+    await resumeGoogle();
+    return db;
+  } catch {
+    // A stale or unsupported device key must leave passphrase unlock available.
+    await trustDevice(false).catch(() => {});
+  }
+}
 export async function unlock(pass: string, p?: Packet) {
   keys = await derive(pass, p?.salt);
   return p ? open(keys, p) : {};
@@ -37,6 +55,7 @@ export async function sync(db: DB, pass: string, action: string) {
   return db;
 }
 export async function forget() {
+  await trustDevice(false);
   await google.disconnect();
   await del("vault", store);
   for (const k of ["pcAccount", "pcDevice", "pcSynced", "pcDirty", "pcFailure"])
