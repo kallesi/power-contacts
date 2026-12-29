@@ -55,7 +55,20 @@ with sync_playwright() as pw:
     p.get_by_title('Fit graph').tap()
     assert name.text_content()=='AC'
     p.locator('.overlaps button').first.tap()
-    assert 'Shared' in p.locator('.groupBox').nth(1).text_content()
+    assert p.locator('.groupBox circle').count()==2
+    assert p.locator('.graphNode').evaluate_all("""nodes => {
+        const circles = [...document.querySelectorAll('.groupBox circle')];
+        return nodes.every(node => {
+            const box = node.querySelector('rect').getBoundingClientRect();
+            const inside = circles.filter(c => {
+                const b = c.getBoundingClientRect();
+                const dx = Math.max(Math.abs(box.left-b.x-b.width/2),Math.abs(box.right-b.x-b.width/2));
+                const dy = Math.max(Math.abs(box.top-b.y-b.height/2),Math.abs(box.bottom-b.y-b.height/2));
+                return Math.hypot(dx,dy) <= b.width/2;
+            });
+            return inside.length === (/Amelia Chen|Clara Rossi/.test(node.getAttribute('aria-label')) ? 2 : 1);
+        });
+    }""")
     assert p.locator('.mapRoster button').count()==2
     p.get_by_title('Zoom in').tap()
     assert p.locator('.networkCanvas').get_attribute('data-zoom')=='true'

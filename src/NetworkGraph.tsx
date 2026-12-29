@@ -241,7 +241,8 @@ export function NetworkGraph({
       });
     }
   }
-  const panels: (Box & { name: string; shared: boolean; total: number })[] = [];
+  const panels: (Point & { name: string; radius: number; total: number })[] =
+    [];
   if (selected) {
     const friends = people.filter((p) => near?.has(p.id));
     place([selected], { ...home, width: 160, height: 62 }, 1, 1);
@@ -257,70 +258,81 @@ export function NetworkGraph({
   } else if (!visible.length) {
     place(relevant.sort(byDegree), { ...home, width: 620, height: 460 }, 4, 32);
   } else {
-    const sections = visible.map((name) => ({
-      name,
-      shared: false,
-      total: groups.get(name)!.length,
-      rows: groups
-        .get(name)!
+    const overlap = pair && shared.length > 0;
+    const cols = visible.length > 4 ? 3 : Math.min(2, visible.length);
+    const bands = Math.ceil(visible.length / cols);
+    const radius = overlap ? 192 : Math.min(320 / cols - 12, 240 / bands - 10);
+    visible.forEach((name, i) => {
+      const band = Math.floor(i / cols);
+      const across = Math.min(cols, visible.length - band * cols);
+      const x = overlap
+        ? i
+          ? 436
+          : 204
+        : 320 + ((i % cols) - (across - 1) / 2) * (2 * radius + 26);
+      const y = 243 + (band - (bands - 1) / 2) * 236;
+      const group = groups.get(name)!;
+      panels.push({ name, total: group.length, x, y, radius });
+      const rows = group
         .filter((p) =>
           pair
             ? !sharedIds.has(p.id)
             : visible.find((g) => memberships.get(p.id)!.includes(g)) === name,
         )
-        .sort(byDegree),
-    }));
-    if (pair && shared.length)
-      sections.splice(1, 0, {
-        name: "Shared",
-        shared: true,
-        total: shared.length,
-        rows: shared,
+        .sort(byDegree);
+      if (!rows.length) return;
+      if (overlap) {
+        // Keep the exclusive tiles clear of the other group's nearest edge.
+        place(
+          rows,
+          { x: i ? 495 : 145, y, width: 194, height: 230 },
+          rows.length > 6 ? 2 : 1,
+          12,
+        );
+        return;
+      }
+      // Fit each row to the shortest chord touched by its tile corners.
+      const maxLines = Math.floor((2 * radius - 28) / 40);
+      const maxCols = Math.max(2, Math.floor(radius / 44));
+      const n = Math.min(rows.length, maxLines * maxCols);
+      const lines = Math.min(n, maxLines, Math.ceil(Math.sqrt(n * 2)));
+      const step = Math.min(64, (2 * radius - 44) / lines);
+      const strips = Array.from({ length: lines }, (_, j) => {
+        const offset = (j - (lines - 1) / 2) * step;
+        const edge = Math.abs(offset) + Math.min(23, (step - 10) / 2);
+        return {
+          offset,
+          width: 2 * Math.sqrt((radius - 6) ** 2 - edge ** 2),
+          count: 1,
+        };
       });
-    const cols =
-      sections.length > 4 ? 3 : sections.length === 4 ? 2 : sections.length;
-    const lines = Math.ceil(sections.length / cols);
-    // Give denser rows more of the canvas while leaving room for every group.
-    const load = (start: number) =>
-      Math.max(
-        2,
-        ...sections
-          .slice(start, start + cols)
-          .map((s) => Math.min(8, s.rows.length)),
-      );
-    const split = lines === 1 ? 464 : 232 + (load(0) - load(cols)) * 10;
-    sections.forEach(({ name, shared, total, rows }, i) => {
-      const row = Math.floor(i / cols),
-        count = Math.min(cols, sections.length - row * cols);
-      const w = 624 / count,
-        h = row === 0 ? split : 464 - split;
-      const panel = {
-        name,
-        shared,
-        total,
-        x: 8 + w * ((i % cols) + 0.5),
-        y: 8 + (row === 0 ? 0 : split) + h / 2,
-        width: w - 12,
-        height: h - 12,
-      };
-      panels.push(panel);
-      const maxRows = Math.floor((panel.height - 46) / 43);
-      let columns = 2;
-      if (count === 1)
-        columns = rows.length > 32 ? 5 : rows.length > 18 ? 4 : 3;
-      if (count === 3 && rows.length <= maxRows) columns = 1;
-      place(
-        rows,
-        {
-          ...panel,
-          y: panel.y + 18,
-          width: panel.width - 12,
-          height: panel.height - 46,
-        },
-        columns,
-        columns * maxRows,
-      );
+      // Give spare slots to the widest rows before filling the curved ends.
+      for (let j = lines; j < n; j++) {
+        const widest = strips.reduce((a, b) =>
+          a.width / (a.count + 1) >= b.width / (b.count + 1) ? a : b,
+        );
+        widest.count++;
+      }
+      let start = 0;
+      for (const strip of strips) {
+        place(
+          rows.slice(start, start + strip.count),
+          { x, y: y + strip.offset, width: strip.width, height: step },
+          strip.count,
+          strip.count,
+        );
+        start += strip.count;
+      }
     });
+    if (overlap) {
+      // At the top and bottom of this box both disks still cover its full width.
+      place(
+        shared,
+        { x: 320, y: 243, width: 126, height: 176 },
+        shared.length > 5 ? 2 : 1,
+        10,
+      );
+    }
   }
   const edges = nodes.flatMap((p) =>
     Array.from(graph.get(p.id)!.keys())
@@ -487,35 +499,33 @@ export function NetworkGraph({
             }}
           >
             {panels.map((c) => {
-              const color = c.shared ? "var(--blue)" : circleColor(c.name);
+              const color = circleColor(c.name);
               const title = c.name + " · " + c.total;
               const font = Math.min(21, Math.max(14, 15 / scale));
               return (
                 <g
-                  key={String(c.shared) + c.name}
+                  key={c.name}
                   className="groupBox"
-                  {...(c.shared ? {} : keyAction(() => toggle(c.name)))}
-                  aria-label={c.shared ? "Shared members" : "Filter " + c.name}
+                  {...keyAction(() => toggle(c.name))}
+                  aria-label={"Filter " + c.name}
                 >
-                  <rect
-                    x={c.x - c.width / 2}
-                    y={c.y - c.height / 2}
-                    width={c.width}
-                    height={c.height}
-                    rx={10}
+                  <circle
+                    cx={c.x}
+                    cy={c.y}
+                    r={c.radius}
                     fill={color}
-                    fillOpacity=".08"
+                    fillOpacity=".12"
                     stroke={color}
                     strokeOpacity=".58"
                     strokeWidth="1.5"
                   />
-                  <text x={c.x} y={c.y - c.height / 2 + 24} fontSize={font}>
-                    {title.length * font * 0.59 > c.width - 16
+                  <text x={c.x} y={c.y - c.radius + 6} fontSize={font}>
+                    {title.length * font * 0.59 > 2 * c.radius - 16
                       ? c.name.slice(
                           0,
                           Math.max(
                             4,
-                            Math.floor((c.width - 16) / font / 0.59) - 6,
+                            Math.floor((2 * c.radius - 16) / font / 0.59) - 6,
                           ),
                         ) +
                         "… · " +
@@ -537,7 +547,7 @@ export function NetworkGraph({
                       x1={points.get(p.id)!.x}
                       y1={points.get(p.id)!.y}
                       x2={c.x}
-                      y2={c.y - c.height / 2 + 34}
+                      y2={c.y - c.radius + 17}
                       stroke={circleColor(c.name)}
                       strokeWidth="2"
                       strokeDasharray="4 5"
@@ -557,7 +567,7 @@ export function NetworkGraph({
             {nodes.map((p) => {
               const pos = points.get(p.id)!,
                 colors = memberships.get(p.id)!.map(circleColor),
-                expanded = pos.width * scale >= 84 && pos.height * scale >= 20,
+                expanded = pos.width * scale >= 78 && pos.height * scale >= 20,
                 width = expanded
                   ? Math.min(pos.width, 168 / scale)
                   : Math.min(pos.width, 72),

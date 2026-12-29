@@ -113,7 +113,9 @@
   cursor: pointer;
   outline: none;
 }
-.networkCanvas [role="button"]:is(:focus-visible, :hover) rect:first-of-type {
+.networkCanvas
+  [role="button"]:is(:focus-visible, :hover)
+  > :is(circle, rect):first-child {
   stroke: var(--blue);
   stroke-width: 3;
   stroke-opacity: 1;
