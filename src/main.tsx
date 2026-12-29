@@ -3,6 +3,8 @@ import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Users,
+  Coffee,
+  Handshake,
   ChartNoAxesCombined,
   MessagesSquare,
   ArrowDown,
@@ -253,7 +255,12 @@ function App({ stored }: { stored?: Packet }) {
     collapse(false);
     select(s);
     show(true);
-    if (matchMedia("(max-width:740px)").matches && !history.state?.detail)
+    if (
+      matchMedia(
+        "(max-width:740px), (pointer:coarse) and (max-height:500px) and (max-width:960px)",
+      ).matches &&
+      !history.state?.detail
+    )
       history.pushState({ detail: true }, "");
   }
   useEffect(() => {
@@ -487,31 +494,50 @@ function App({ stored }: { stored?: Packet }) {
       ] as const)
     : [];
   const isContact = modal === "New contact" || modal === "Edit contact";
-  const log = (e: Row) => (
-    <article key={e.id}>
-      <button
-        className="log"
-        onClick={() => {
-          popup(e.kind);
-          setEntry(e);
-        }}
-      >
-        <strong>
-          {e.promise ? "Promise" : e.kind} · {format(e.date)}{" "}
-          {e.done ? " · Done" : ""}
-        </strong>
-        {e.text}
-      </button>
-      {e.kind === "Reminder" && (
-        <button
-          title={e.done ? "Reopen" : "Complete"}
-          onClick={() => toggle(e)}
-        >
-          {e.done ? <RefreshCw /> : <Check />}
+  const log = (e: Row) => {
+    const label = e.done ? "Completed" : e.promise ? "Promise" : e.kind;
+    const icons: Record<string, typeof Phone> = {
+      Completed: Check,
+      Promise: Handshake,
+      Reminder: Bell,
+      Call: Phone,
+      Message: MessageCircle,
+      Meeting: Users,
+      Coffee,
+      Note: NotebookPen,
+    };
+    const Icon = icons[label] || Clock3;
+    return (
+      <article key={e.id} className="logRow">
+        <button className="log" onClick={() => editEvent(e)}>
+          <span className="logIcon" data-kind={label}>
+            <Icon />
+          </span>
+          <span className="logBody">
+            <span className="logMeta">
+              <strong>{e.promise ? "Promise" : e.kind}</strong>
+              <time dateTime={e.date}>{format(e.date)}</time>
+            </span>
+            <span className="logText">{e.text}</span>
+            {e.done && (
+              <small>
+                Completed{e.completed ? " · " + format(e.completed) : ""}
+              </small>
+            )}
+          </span>
         </button>
-      )}
-    </article>
-  );
+        {e.kind === "Reminder" && (
+          <button
+            className="logToggle"
+            title={e.done ? "Reopen" : "Complete"}
+            onClick={() => toggle(e)}
+          >
+            {e.done ? <RefreshCw /> : <Check />}
+          </button>
+        )}
+      </article>
+    );
+  };
   return (
     <div
       className={
@@ -611,9 +637,24 @@ function App({ stored }: { stored?: Packet }) {
             <header>
               <BookUser className="objectIcon desk" />
               <h1>
-                {title}
+                {demo && filter === filters[0] ? (
+                  <>
+                    <span className="mobile">Demo</span>
+                    <span className="desk">{title}</span>
+                  </>
+                ) : (
+                  title
+                )}
                 <small>{list.length}</small>
               </h1>
+              {demo && filter === filters[0] && (
+                <button
+                  className="mobile link startDemo"
+                  onClick={() => popup("Get started")}
+                >
+                  Get started
+                </button>
+              )}
               <button
                 className={"outline " + (narrowed ? "on" : "")}
                 title="Filters"
@@ -975,6 +1016,7 @@ function App({ stored }: { stored?: Packet }) {
               {tab === "Activity" && (
                 <>
                   <h3>
+                    <Clock3 />
                     Activity
                     <button
                       className="link"
@@ -984,7 +1026,7 @@ function App({ stored }: { stored?: Packet }) {
                       Log interaction
                     </button>
                   </h3>
-                  <section>
+                  <section className="timeline">
                     {historyRows.filter((e) => e.kind !== "Note").map(log)}
                     {!historyRows.some((e) => e.kind !== "Note") && (
                       <p>No activity yet</p>

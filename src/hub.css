@@ -361,7 +361,8 @@
     grid-template-columns: 1fr 1fr;
   }
 }
-@media (max-width: 740px) {
+@media (max-width: 740px),
+  (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
   :root {
     --safe-top: env(safe-area-inset-top, 0px);
     background: var(--navy);
@@ -372,27 +373,22 @@
     margin: 0;
     overscroll-behavior: none;
   }
-  .app {
-    padding-top: var(--safe-top);
-    background: linear-gradient(
-      var(--navy) 0 var(--safe-top),
-      var(--surface) var(--safe-top) 100%
-    );
-  }
-  .app:before {
-    content: "";
+  /* Keep the scrollable app entirely outside the system status area. */
+  #root {
     position: fixed;
-    inset: 0 0 auto;
-    height: var(--safe-top);
-    pointer-events: none;
-    background: var(--navy);
-    z-index: 4;
+    inset: var(--safe-top) env(safe-area-inset-right, 0px) 0
+      env(safe-area-inset-left, 0px);
+    overflow: hidden;
   }
-  .top {
-    background: var(--navy);
-    padding: 8px 14px;
-    min-height: 46px;
-    flex: none;
+  .app {
+    height: 100%;
+    background: var(--surface);
+  }
+  .directory,
+  .opened main {
+    border: 0;
+    margin: 0;
+    border-radius: 0;
   }
   .cover {
     padding: 6px 8px;

@@ -10,8 +10,9 @@ with sync_playwright() as pw:
     def section(s):
         p.locator('.hubNav').get_by_text(s,exact=True).click()
     p.evaluate('document.documentElement.style.setProperty("--safe-top","59px")')
-    p.locator('.brand').wait_for()
-    assert p.locator('.brand').bounding_box()['y']>=59
+    p.locator('.directory header').wait_for()
+    assert not p.locator('.top').is_visible()
+    assert p.locator('.directory header').bounding_box()['y']==59
     hit('Amelia Chen')
     assert p.locator('.cover').bounding_box()['y']>=59
     p.go_back()

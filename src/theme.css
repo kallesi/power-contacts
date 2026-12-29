@@ -322,11 +322,8 @@ select option {
     font-size: 12px;
   }
 }
-@media (max-width: 740px) {
-  .brand {
-    width: 27px;
-    height: 27px;
-  }
+@media (max-width: 740px),
+  (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
   .cover strong:before {
     display: none;
   }

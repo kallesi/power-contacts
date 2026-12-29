@@ -572,20 +572,96 @@ form a {
   display: inline;
   padding: 0;
 }
-.log {
-  white-space: pre-wrap;
-  display: block;
-  color: var(--ink);
-  text-align: left;
-  padding: 9px 0;
-  line-height: 1.5;
+.logRow {
+  position: relative;
+  gap: 2px;
+  align-items: flex-start;
 }
-.log strong {
-  display: block;
+.log {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 11px;
+  color: var(--ink);
+  padding: 13px 6px;
+  margin-inline: -6px;
+  text-align: left;
+  line-height: 1.45;
+  font-weight: 400;
+}
+.logIcon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--link);
+}
+.logIcon:is([data-kind="Call"], [data-kind="Completed"]) {
+  color: light-dark(#08776b, #72ded3);
+  background: light-dark(#def4f0, #12403f);
+}
+.logIcon:is([data-kind="Meeting"], [data-kind="Coffee"]) {
+  color: light-dark(#6850a6, #c3adff);
+  background: light-dark(#eeeaff, #332d52);
+}
+.logIcon:is([data-kind="Promise"], [data-kind="Reminder"]) {
+  color: light-dark(#904b04, #ffcd88);
+  background: light-dark(#fff1da, #49331e);
+}
+.logBody {
+  flex: 1;
+  min-width: 0;
+}
+.logMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.logMeta strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.logMeta time {
+  font-size: 12px;
   color: var(--muted);
-  font-size: 11px;
-  margin-bottom: 3px;
-  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.logText {
+  display: block;
+  color: var(--secondary);
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+.logToggle {
+  margin-top: 8px;
+  min-width: 36px;
+  min-height: 36px;
+}
+.timeline .logRow + .logRow {
+  border: 0;
+}
+.timeline .logRow:not(:last-child):before {
+  content: "";
+  position: absolute;
+  top: 47px;
+  bottom: -9px;
+  left: 14px;
+  width: 2px;
+  background: var(--line);
+  pointer-events: none;
+}
+@media (hover: none) {
+  .log:hover {
+    background: none;
+  }
+  .log:active {
+    background: var(--hover);
+  }
 }
 .link {
   font-size: 12px;
@@ -735,7 +811,8 @@ aside {
     display: none;
   }
 }
-@media (max-width: 740px) {
+@media (max-width: 740px),
+  (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
   .app {
     display: flex;
     flex-direction: column;
@@ -747,37 +824,18 @@ aside {
   nav,
   main,
   .opened .directory,
-  .opened .top,
+  .top,
   .desk,
-  .top .search,
-  .account button:last-child,
   .col-company,
   .col-circles,
   .col-last,
   .thead {
     display: none !important;
   }
-  .top {
-    justify-content: space-between;
-    padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
-    gap: 6px;
-    min-height: calc(46px + env(safe-area-inset-top));
-  }
-  .top h2 {
-    font-size: 15px;
-    gap: 5px;
-  }
-  .account {
-    gap: 6px;
-    font-size: 11px;
-  }
-  .account .primary {
-    font-size: 11px;
-    padding: 4px 7px;
-    gap: 2px;
-  }
-  .account .primary svg {
-    display: none;
+  .directory .startDemo {
+    flex: none;
+    padding-inline: 5px;
+    font-weight: 600;
   }
   .directory,
   .opened main {
@@ -928,11 +986,6 @@ aside {
   }
   form button {
     min-height: 38px;
-  }
-}
-@media (max-width: 365px) {
-  .account span {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

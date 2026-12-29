@@ -435,7 +435,8 @@
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 740px) {
+@media (max-width: 740px),
+  (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
   .workspace {
     padding: 12px;
     --gap: 10px;
@@ -543,7 +544,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-@media (max-width: 740px) {
+@media (max-width: 740px),
+  (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
   .revive .jump > small {
     max-width: 76px;
   }
