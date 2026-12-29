@@ -5,9 +5,9 @@
   padding: 20px;
   flex: 1;
   overflow: auto;
-  background: #f4f7fb;
+  background: var(--shade);
   --teal: #087f84;
-  --edge: 1px solid #dbe3ec;
+  --edge: 1px solid var(--line);
   --gap: 15px;
 }
 .workspace header {
@@ -17,11 +17,11 @@
   width: auto;
   margin: 0;
   padding: 6px 10px;
-  background: white;
+  background: var(--surface);
   font-size: 13px;
 }
 .workspace .outline {
-  background: white;
+  background: var(--surface);
 }
 .workspace button:disabled {
   cursor: default;
@@ -36,7 +36,7 @@
 .stats button,
 .tile {
   padding: 17px;
-  background: white;
+  background: var(--surface);
   border: var(--edge);
   border-radius: 8px;
   box-shadow: 0 2px 3px #15385f05;
@@ -54,7 +54,7 @@
   width: 34px;
   height: 34px;
   padding: 8px;
-  background: #ebf3ff;
+  background: var(--soft);
   color: var(--blue);
   border-radius: 8px;
   grid-row: span 2;
@@ -67,7 +67,7 @@
   font-size: 23px;
   font-weight: 600;
   letter-spacing: -0.7px;
-  color: var(--navy);
+  color: var(--ink);
 }
 .stats button:hover,
 .stats .chosen {
@@ -97,7 +97,11 @@
   height: 165px;
   display: flex;
   gap: 4px;
-  background: repeating-linear-gradient(0deg, #fff 0 32px, #e6edf5 32px 33px);
+  background: repeating-linear-gradient(
+    0deg,
+    var(--surface) 0 32px,
+    var(--line) 32px 33px
+  );
   border-bottom: 1px solid var(--line);
   margin-bottom: 20px;
 }
@@ -112,7 +116,7 @@
   gap: 4px;
   border-radius: 0;
   font-size: 11px;
-  color: #425975;
+  color: var(--secondary);
 }
 .chart i {
   width: 74%;
@@ -148,7 +152,7 @@
   place-items: center;
   width: 81%;
   aspect-ratio: 1;
-  background: white;
+  background: var(--surface);
   border-radius: 50%;
   font-size: clamp(20px, 2vw, 28px);
   font-weight: 600;
@@ -163,7 +167,7 @@
   background: var(--teal);
 }
 .coverage button + button i {
-  background: #dce4ef;
+  background: var(--well);
 }
 .coverage button b {
   margin-left: auto;
@@ -200,7 +204,7 @@
 .referral button {
   font-size: 12px;
   padding: 4px;
-  color: #185b9d;
+  color: var(--link);
   overflow-wrap: anywhere;
 }
 .referral svg {
@@ -208,7 +212,7 @@
   width: 14px;
 }
 .referral button:first-child {
-  color: var(--navy);
+  color: var(--ink);
   font-weight: 600;
 }
 .detail {
@@ -218,7 +222,7 @@
 .detail h3 {
   position: sticky;
   top: -17px;
-  background: white;
+  background: var(--surface);
   padding: 6px 0;
 }
 .workspace details {
@@ -286,17 +290,17 @@
   font-weight: 500;
 }
 .grid .outside {
-  background: #f8fafc;
+  background: var(--shade);
   color: #8a98ab;
 }
 .grid [aria-pressed="true"] {
-  background: #edf5ff;
+  background: var(--soft);
   box-shadow: inset 0 0 0 2px var(--blue);
 }
 .grid .today strong {
   border-radius: 50%;
   color: white;
-  background: var(--blue);
+  background: var(--action);
 }
 .planner span {
   display: block;
@@ -377,7 +381,7 @@
   font-size: 11px;
   font-weight: 600;
   margin-top: 12px;
-  color: #60758d;
+  color: var(--muted);
 }
 .bio > small:first-child {
   margin-top: 0;

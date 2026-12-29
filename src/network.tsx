@@ -23,79 +23,8 @@ const fmt = (s: string) =>
   localDay(s).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const title = (s: string) =>
   localDay(s).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-const labels = [
-  ["context", "How you met", "Where did you meet? What brought you together?"],
-  [
-    "personality",
-    "Personality & communication",
-    "What have you noticed about how they prefer to connect?",
-  ],
-  ["interests", "Interests", "What do they enjoy talking about?"],
-  ["goal", "Current priorities", "What are they working toward?"],
-  ["appreciate", "Appreciation", "What specific contribution did you value?"],
-  [
-    "ask",
-    "Ask next time",
-    "What did they tell you that you want to follow up on?",
-  ],
-  [
-    "offer",
-    "Ways to help",
-    "Who or what could help them, with their permission?",
-  ],
-];
-export const searchable = labels.map((l) => l[0]);
+import { ProfileSummary, searchable, nextPrompt } from "./prompts";
 type Props = { people: Row[]; events: Row[]; visit: (id: string) => void };
-export function ProfileForm({ r, people }: { r: Row; people: Row[] }) {
-  return (
-    <>
-      <p>
-        Keep this grounded in what {r.name} has shared. Update observations as
-        you learn more.
-      </p>
-      <label>
-        First met
-        <input type="date" name="met" defaultValue={r.met} max={date()} />
-      </label>
-      <label>
-        Introduced by
-        <select name="introducer" defaultValue={r.introducer || ""}>
-          <option value="">No recorded introduction</option>
-          {people
-            .filter((p) => p.id !== r.id)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-        </select>
-      </label>
-      <label>
-        Check in every (days)
-        <input
-          name="cadence"
-          type="number"
-          min="1"
-          max="3650"
-          placeholder="90"
-          defaultValue={r.cadence}
-        />
-      </label>
-      {labels.map(([k, label, hint]) => (
-        <label key={k}>
-          {label}
-          <textarea
-            className="observation"
-            name={k}
-            defaultValue={r[k]}
-            placeholder={hint}
-          />
-        </label>
-      ))}
-      <button className="primary">Save relationship</button>
-    </>
-  );
-}
 export function Relationship({
   r,
   people,
@@ -120,7 +49,8 @@ export function Relationship({
       <section className="bio">
         <small>First met</small>
         {r.met || "Unknown"}
-        <small>Check-in interval</small>Every {r.cadence || 90} days
+        <small>Check-in interval</small>
+        <div>Every {r.cadence || 90} days</div>
         <small>Next check-in</small>
         {last || r.met
           ? shift(last?.date || r.met, Number(r.cadence || 90))
@@ -145,16 +75,8 @@ export function Relationship({
             ))}
           </>
         )}
-        {labels.map(
-          ([k, label]) =>
-            r[k] && (
-              <div key={k}>
-                <small>{label}</small>
-                {r[k]}
-              </div>
-            ),
-        )}
-        {!labels.some(([k]) => r[k]) && (
+        <ProfileSummary r={r} />
+        {!searchable.some((k) => r[k]) && (
           <button className="link" onClick={edit}>
             <Plus />
             Add interests, personality and priorities
@@ -315,7 +237,7 @@ export function Dashboard({
               className="ring"
               style={{
                 background:
-                  "conic-gradient(#087f84 " + coverage + "%,#e6edf5 0)",
+                  "conic-gradient(var(--teal) " + coverage + "%,var(--line) 0)",
               }}
             >
               <b>{people.length ? coverage + "%" : "—"}</b>
@@ -377,12 +299,7 @@ export function Dashboard({
           <button key={p.id} className="jump" onClick={() => visit(p.id)}>
             <div>
               <b>{p.name}</b>
-              <small>
-                {p.ask ||
-                  p.goal ||
-                  p.interests ||
-                  "Review your last conversation"}
-              </small>
+              <small>{nextPrompt(p) || "Review your last conversation"}</small>
             </div>
             <small>Last contact · {fmt(prior.get(p.id)!)}</small>
             <ChevronRight />

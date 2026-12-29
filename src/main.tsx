@@ -11,7 +11,7 @@ import {
   PanelRight,
   CalendarDays,
   NotebookPen,
-  Zap,
+  Grip,
   Star,
   Search,
   Plus,
@@ -44,14 +44,17 @@ import { loadGoogle, configured, online } from "./google";
 import { packet, save, unlock, sync, forget } from "./vault";
 import "./style.css";
 import {
-  Dashboard,
-  Calendar,
-  Relationship,
+  Appearance,
+  QuickEntry,
   ProfileForm,
   searchable,
-} from "./network";
+  nextPrompt,
+} from "./prompts";
+
+import { Dashboard, Calendar, Relationship } from "./network";
 import { interaction, shift } from "./metrics";
 
+import "./theme.css";
 const filters = ["All contacts", "Favorites", "Reminders", "Reconnect"];
 const icons = [Users, Star, Bell, Clock3];
 const colors = [
@@ -86,7 +89,7 @@ const format = (s: string) =>
 function Avatar({ r }: { r: Row }) {
   const c = colors[(r.name.charCodeAt(0) + r.name.length + 2) % 6];
   return (
-    <div className="avatar" style={{ background: c + "16", color: c }}>
+    <div className="avatar" style={{ "--tint": c } as React.CSSProperties}>
       {r.name
         .split(/\s+/)
         .filter(Boolean)
@@ -110,6 +113,7 @@ function App({ stored }: { stored?: Packet }) {
     [criteria, refine] = useState<Row>({}),
     [collapsed, collapse] = useState(false),
     [updateStatus, status] = useState(""),
+    [promptTab, promptStart] = useState(0),
     [modal, dialog] = useState(stored ? "Unlock" : ""),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
@@ -201,7 +205,8 @@ function App({ stored }: { stored?: Packet }) {
   const person = list.find((r) => r.id === id) || list[0];
   const historyRows = events.filter((e) => e.person === person?.id);
   const locked = modal === "Unlock";
-  function popup(s: string) {
+  function popup(s: string, initial = 0) {
+    promptStart(initial);
     if (busy && s) return;
     fail("");
     dialog(s);
@@ -521,7 +526,7 @@ function App({ stored }: { stored?: Packet }) {
     >
       <div className="top" inert={!!modal}>
         <h2>
-          <Zap fill="currentColor" />
+          <img className="brand" src="./mark.svg" alt="" />
           Power Contacts
         </h2>
         <div className="search">
@@ -558,13 +563,23 @@ function App({ stored }: { stored?: Packet }) {
         </div>
       </div>
       <nav inert={!!modal}>
-        <h5>Workspace</h5>
+        <button
+          className="launcher"
+          title="Contact lists"
+          onClick={() => popup("Lists")}
+        >
+          <Grip />
+        </button>
         {nav(0)}
         {pages}
         {[1, 2, 3].map(nav)}
-        <h5>Circles</h5>
-        {circleButtons}
-        {!groups.length && <p>Add a circle when editing a contact.</p>}
+        <button
+          className={filter.startsWith("● ") ? "on" : ""}
+          onClick={() => popup("Lists")}
+        >
+          <Layers />
+          Circles
+        </button>
       </nav>
       <section inert={!!modal} className="directory">
         {page === "Calendar" ? (
@@ -587,6 +602,7 @@ function App({ stored }: { stored?: Packet }) {
         ) : (
           <>
             <header>
+              <BookUser className="objectIcon desk" />
               <h1>
                 {title}
                 <small>{list.length}</small>
@@ -681,7 +697,7 @@ function App({ stored }: { stored?: Packet }) {
                       <span className="col-company">{p.company || "—"}</span>
                       <span className="col-circles">
                         {group ? (
-                          <em style={{ color: tint, background: tint + "12" }}>
+                          <em style={{ "--tint": tint } as React.CSSProperties}>
                             {group}
                           </em>
                         ) : (
@@ -772,6 +788,14 @@ function App({ stored }: { stored?: Packet }) {
                 <ArrowLeft />
               </button>
               <strong>Contact record</strong>
+              <button
+                className="desk"
+                title="Log interaction"
+                onClick={() => popup("Interaction")}
+              >
+                <Plus />
+                Log interaction
+              </button>
               <button
                 title="Favorite"
                 onClick={() => edit(r.id, { star: r.star ? "" : "yes" })}
@@ -912,14 +936,13 @@ function App({ stored }: { stored?: Packet }) {
                     Next conversation
                     <button
                       className="link"
-                      onClick={() => popup("Relationship profile")}
+                      onClick={() => popup("Relationship profile", 2)}
                     >
-                      {r.ask || r.goal ? "Edit" : "Add context"}
+                      {nextPrompt(r) ? "Edit" : "Add context"}
                     </button>
                   </h3>
                   <section className="bio">
-                    {r.ask ||
-                      r.goal ||
+                    {nextPrompt(r) ||
                       "What would you like to ask about next time?"}
                   </section>
                 </>
@@ -978,7 +1001,14 @@ function App({ stored }: { stored?: Packet }) {
             if (e.target === e.currentTarget && !locked && !busy) popup("");
           }}
         >
-          <form key={modal} onSubmit={submit} role="dialog" aria-label={modal}>
+          <form
+            aria-busy={busy}
+            className={modal === "Relationship profile" ? "profileForm" : ""}
+            key={modal}
+            onSubmit={submit}
+            role="dialog"
+            aria-label={modal}
+          >
             <header>
               <h2>{locked ? "Unlock Power Contacts" : modal}</h2>
               {!locked && (
@@ -992,469 +1022,490 @@ function App({ stored }: { stored?: Packet }) {
                 </button>
               )}
             </header>
-            <fieldset disabled={busy}>
-              {modal === "Settings" && (
-                <>
-                  <button
-                    className="outline"
-                    type="button"
-                    onClick={async () => {
-                      wait(true);
-                      status("Checking GitHub Pages…");
-                      try {
-                        status(await updateApp());
-                      } catch {
-                        status(
-                          "Couldn’t update. Check your connection and retry.",
-                        );
-                      } finally {
-                        wait(false);
-                      }
-                    }}
-                  >
-                    <RefreshCw />
-                    Update app
-                  </button>
-                  <p role="status">
-                    {updateStatus ||
-                      "An available update will reload the app and lock your vault."}
+            {modal === "Relationship profile" ? (
+              <>
+                {demo && (
+                  <p className="demoHint">
+                    Demo only · Changes disappear on reload.
                   </p>
-                </>
-              )}
-              {demo &&
-                ![
-                  "Settings",
-                  "Google setup",
-                  "Get started",
-                  "Lists",
-                  "Filters",
-                ].includes(modal) && (
-                  <p>Demo only · Changes disappear on reload.</p>
                 )}
-              {modal === "Relationship profile" ? (
-                <ProfileForm people={people} r={r} />
-              ) : modal === "Filters" ? (
-                <>
-                  {["company", "city"].map((key) => (
-                    <label key={key}>
-                      {key}
-                      <select name={key} defaultValue={criteria[key] || ""}>
-                        <option value="">All</option>
-                        {[...new Set(people.map((p) => p[key]).filter(Boolean))]
-                          .sort()
-                          .map((v) => (
-                            <option key={v}>{v}</option>
-                          ))}
+                <ProfileForm initial={promptTab} people={people} r={r} />
+              </>
+            ) : (
+              <fieldset disabled={busy}>
+                {modal === "Settings" && (
+                  <>
+                    <Appearance />
+                    <button
+                      className="outline"
+                      type="button"
+                      onClick={async () => {
+                        wait(true);
+                        status("Checking GitHub Pages…");
+                        try {
+                          status(await updateApp());
+                        } catch {
+                          status(
+                            "Couldn’t update. Check your connection and retry.",
+                          );
+                        } finally {
+                          wait(false);
+                        }
+                      }}
+                    >
+                      <RefreshCw />
+                      Update app
+                    </button>
+                    <p role="status">
+                      {updateStatus ||
+                        "An available update will reload the app and lock your vault."}
+                    </p>
+                  </>
+                )}
+                {demo &&
+                  ![
+                    "Settings",
+                    "Google setup",
+                    "Get started",
+                    "Lists",
+                    "Filters",
+                  ].includes(modal) && (
+                    <p>Demo only · Changes disappear on reload.</p>
+                  )}
+                {modal === "Filters" ? (
+                  <>
+                    {["company", "city"].map((key) => (
+                      <label key={key}>
+                        {key}
+                        <select name={key} defaultValue={criteria[key] || ""}>
+                          <option value="">All</option>
+                          {[
+                            ...new Set(
+                              people.map((p) => p[key]).filter(Boolean),
+                            ),
+                          ]
+                            .sort()
+                            .map((v) => (
+                              <option key={v}>{v}</option>
+                            ))}
+                        </select>
+                      </label>
+                    ))}
+                    <label>
+                      Sort by
+                      <select name="sort" defaultValue={sort}>
+                        <option value="name">Name</option>
+                        <option value="company">Company</option>
+                        <option value="circles">Circle</option>
+                        <option value="last">
+                          {filter === filters[2] ? "Due date" : "Last contact"}
+                        </option>
                       </select>
                     </label>
-                  ))}
-                  <label>
-                    Sort by
-                    <select name="sort" defaultValue={sort}>
-                      <option value="name">Name</option>
-                      <option value="company">Company</option>
-                      <option value="circles">Circle</option>
-                      <option value="last">
-                        {filter === filters[2] ? "Due date" : "Last contact"}
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    Direction
-                    <select
-                      name="direction"
-                      defaultValue={desc ? "descending" : "ascending"}
-                    >
-                      <option value="ascending">Ascending</option>
-                      <option value="descending">Descending</option>
-                    </select>
-                  </label>
-                  <button className="primary">Apply filters</button>
-                  <button type="button" onClick={() => view(filter)}>
-                    Reset filters
-                  </button>
-                </>
-              ) : modal === "Settings" ? (
-                <>
-                  {demo ? (
-                    <>
-                      <p>
-                        Demo changes last until you reload. Start with a clean,
-                        private vault.
-                      </p>
-                      <button
-                        className="primary"
-                        type="button"
-                        onClick={() => popup("Get started")}
+                    <label>
+                      Direction
+                      <select
+                        name="direction"
+                        defaultValue={desc ? "descending" : "ascending"}
                       >
-                        Get started
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <p>
-                        {online()
-                          ? "Connected to Google Drive"
-                          : "Saved on this device. Reconnect for sync."}
-                      </p>
-                      {localStorage.pcSynced && (
+                        <option value="ascending">Ascending</option>
+                        <option value="descending">Descending</option>
+                      </select>
+                    </label>
+                    <button className="primary">Apply filters</button>
+                    <button type="button" onClick={() => view(filter)}>
+                      Reset filters
+                    </button>
+                  </>
+                ) : modal === "Settings" ? (
+                  <>
+                    {demo ? (
+                      <>
                         <p>
-                          Last sync ·{" "}
-                          {new Date(localStorage.pcSynced).toLocaleString()}
+                          Demo changes last until you reload. Start with a
+                          clean, private vault.
                         </p>
-                      )}
-                      {localStorage.pcDirty && (
-                        <p>Local changes waiting to sync</p>
-                      )}
-                      {localStorage.pcFailure && (
-                        <p>{localStorage.pcFailure}</p>
-                      )}
-                      {client && (
-                        <>
+                        <button
+                          className="primary"
+                          type="button"
+                          onClick={() => popup("Get started")}
+                        >
+                          Get started
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          {online()
+                            ? "Connected to Google Drive"
+                            : "Saved on this device. Reconnect for sync."}
+                        </p>
+                        {localStorage.pcSynced && (
+                          <p>
+                            Last sync ·{" "}
+                            {new Date(localStorage.pcSynced).toLocaleString()}
+                          </p>
+                        )}
+                        {localStorage.pcDirty && (
+                          <p>Local changes waiting to sync</p>
+                        )}
+                        {localStorage.pcFailure && (
+                          <p>{localStorage.pcFailure}</p>
+                        )}
+                        {client && (
+                          <>
+                            <button
+                              className="primary"
+                              type="button"
+                              onClick={() =>
+                                perform(
+                                  online() && localStorage.pcAccount
+                                    ? "auto"
+                                    : "connect",
+                                )
+                              }
+                            >
+                              <Cloud />
+                              {online() && localStorage.pcAccount
+                                ? "Sync now"
+                                : "Connect Google Drive"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => perform("import")}
+                            >
+                              <RefreshCw />
+                              Import Google Contacts
+                            </button>
+                            <p>
+                              Read-only. Reimport refreshes primary details on
+                              linked contacts. Google notes are always skipped.
+                            </p>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const a = document.createElement("a");
+                            a.href = URL.createObjectURL(
+                              new Blob([JSON.stringify(await packet())]),
+                            );
+                            a.download = "power-contacts-" + date() + ".json";
+                            a.click();
+                            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                          }}
+                        >
+                          <Download />
+                          Encrypted backup
+                        </button>
+                        <button type="button" onClick={() => location.reload()}>
+                          <Lock />
+                          Lock vault
+                        </button>
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={async () => {
+                            if (
+                              confirm(
+                                "Remove the encrypted vault from this device? Unsynced changes will be lost. Save a backup first. Google Drive is unaffected.",
+                              ) &&
+                              prompt("Type REMOVE to confirm") === "REMOVE"
+                            )
+                              await forget();
+                          }}
+                        >
+                          Remove from this device
+                        </button>
+                      </>
+                    )}
+                    {setup}
+                    <h3>Install this app</h3>
+                    <p>
+                      On iPhone, use Safari’s Share → Add to Home Screen. In
+                      Chrome, choose Install from the browser menu.
+                    </p>
+                  </>
+                ) : modal === "Lists" ? (
+                  <>
+                    <button type="button" onClick={() => view(filters[1])}>
+                      <Star />
+                      Favorites
+                    </button>
+                    <button type="button" onClick={() => view(filters[2])}>
+                      <Bell />
+                      Reminders
+                    </button>
+                    <h3>Circles</h3>
+                    {circleButtons}
+                    {!groups.length && (
+                      <p>Add a circle when editing a contact.</p>
+                    )}
+                    <button type="button" onClick={() => view(filters[3])}>
+                      <Clock3 />
+                      Reconnect
+                    </button>
+                  </>
+                ) : modal === "Google setup" ? (
+                  <>
+                    <p>
+                      In{" "}
+                      <a
+                        href="https://console.cloud.google.com/"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Google Cloud Console
+                      </a>
+                      , create a project and enable the Drive API and People
+                      API.
+                    </p>
+                    <p>
+                      Under Google Auth Platform, set up the consent screen and
+                      add yourself as a test user. Create a Web application
+                      client with this authorized JavaScript origin.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigator.clipboard
+                          .writeText(location.origin)
+                          .then(() => tell("Copied"))
+                      }
+                    >
+                      {location.origin}
+                      <Copy />
+                    </button>
+                    <label>
+                      Public client ID
+                      <input
+                        name="client"
+                        required
+                        defaultValue={client}
+                        pattern="[0-9]+[a-zA-Z0-9\-]*\.apps\.googleusercontent\.com"
+                        placeholder="…apps.googleusercontent.com"
+                      />
+                    </label>
+                    <p>
+                      Use the same client on each device. Never enter a client
+                      secret.
+                    </p>
+                    <button className="primary">Save client ID</button>
+                  </>
+                ) : locked || modal === "Get started" ? (
+                  <>
+                    <p>
+                      {locked
+                        ? "Enter your vault passphrase to access this device."
+                        : "Create a private vault or open one from Drive. Sample data stays behind. Keep your passphrase safe. It cannot be recovered."}
+                    </p>
+                    <label>
+                      Vault passphrase
+                      <input
+                        type="password"
+                        autoComplete={
+                          locked ? "current-password" : "new-password"
+                        }
+                        name="pass"
+                        minLength={12}
+                        required
+                        placeholder="At least 12 characters"
+                      />
+                    </label>
+                    {!locked && (
+                      <label>
+                        Confirm for new vault
+                        <input
+                          type="password"
+                          autoComplete="new-password"
+                          name="pass2"
+                          placeholder="Repeat passphrase"
+                        />
+                      </label>
+                    )}
+                    {locked ? (
+                      <button className="primary">Unlock</button>
+                    ) : (
+                      <>
+                        {client ? (
+                          <>
+                            <button value="create" className="primary">
+                              <Cloud />
+                              Continue with Google
+                            </button>
+                            <button value="restore">
+                              Open existing Drive vault
+                            </button>
+                          </>
+                        ) : (
                           <button
-                            className="primary"
                             type="button"
-                            onClick={() =>
-                              perform(
-                                online() && localStorage.pcAccount
-                                  ? "auto"
-                                  : "connect",
-                              )
-                            }
+                            className="primary"
+                            onClick={() => popup("Google setup")}
                           >
                             <Cloud />
-                            {online() && localStorage.pcAccount
-                              ? "Sync now"
-                              : "Connect Google Drive"}
+                            Set up Google sync
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => perform("import")}
-                          >
-                            <RefreshCw />
-                            Import Google Contacts
-                          </button>
-                          <p>
-                            Read-only. Reimport refreshes primary details on
-                            linked contacts. Google notes are always skipped.
-                          </p>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const a = document.createElement("a");
-                          a.href = URL.createObjectURL(
-                            new Blob([JSON.stringify(await packet())]),
-                          );
-                          a.download = "power-contacts-" + date() + ".json";
-                          a.click();
-                          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-                        }}
-                      >
-                        <Download />
-                        Encrypted backup
-                      </button>
-                      <button type="button" onClick={() => location.reload()}>
-                        <Lock />
-                        Lock vault
-                      </button>
+                        )}
+                        <button value="local">
+                          <Lock />
+                          Start on this device
+                        </button>
+                        {client && setup}
+                        <label>
+                          Restore an encrypted backup
+                          <input
+                            type="file"
+                            accept=".json"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0],
+                                pass = String(
+                                  new FormData(e.target.form!).get("pass"),
+                                );
+                              if (!file) return;
+                              e.target.value = "";
+                              wait(true);
+                              try {
+                                const next = await unlock(
+                                  pass,
+                                  JSON.parse(await file.text()),
+                                );
+                                rows(next);
+                                await save(next);
+                                location.reload();
+                              } catch {
+                                fail(
+                                  "Enter the original passphrase before choosing a valid backup.",
+                                );
+                              } finally {
+                                wait(false);
+                              }
+                            }}
+                          />
+                        </label>
+                      </>
+                    )}
+                  </>
+                ) : isContact ? (
+                  <>
+                    {fields.map((f) => (
+                      <label key={f}>
+                        {f}
+                        <input
+                          name={f}
+                          type={
+                            f === "email"
+                              ? "email"
+                              : f === "phone"
+                                ? "tel"
+                                : "text"
+                          }
+                          required={f === "name"}
+                          defaultValue={modal === "Edit contact" ? r[f] : ""}
+                          placeholder={
+                            f === "circles"
+                              ? "Friends, Work"
+                              : f === "LinkedIn"
+                                ? "https://www.linkedin.com/in/…"
+                                : ""
+                          }
+                        />
+                      </label>
+                    ))}
+                    <button className="primary">Save contact</button>
+                    {modal === "Edit contact" && (
                       <button
                         type="button"
                         className="danger"
                         onClick={async () => {
                           if (
                             confirm(
-                              "Remove the encrypted vault from this device? Unsynced changes will be lost. Save a backup first. Google Drive is unaffected.",
+                              "Remove this contact from Power Contacts only?",
                             ) &&
-                            prompt("Type REMOVE to confirm") === "REMOVE"
+                            (await edit(r.id, { deleted: "yes" }))
                           )
-                            await forget();
+                            show(false);
                         }}
                       >
-                        Remove from this device
+                        <Trash2 />
+                        Delete contact
                       </button>
-                    </>
-                  )}
-                  {setup}
-                  <h3>Install this app</h3>
-                  <p>
-                    On iPhone, use Safari’s Share → Add to Home Screen. In
-                    Chrome, choose Install from the browser menu.
-                  </p>
-                </>
-              ) : modal === "Lists" ? (
-                <>
-                  <button type="button" onClick={() => view(filters[1])}>
-                    <Star />
-                    Favorites
-                  </button>
-                  <button type="button" onClick={() => view(filters[2])}>
-                    <Bell />
-                    Reminders
-                  </button>
-                  {circleButtons}
-                  <button type="button" onClick={() => view(filters[3])}>
-                    <Clock3 />
-                    Reconnect
-                  </button>
-                </>
-              ) : modal === "Google setup" ? (
-                <>
-                  <p>
-                    In{" "}
-                    <a
-                      href="https://console.cloud.google.com/"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Google Cloud Console
-                    </a>
-                    , create a project and enable the Drive API and People API.
-                  </p>
-                  <p>
-                    Under Google Auth Platform, set up the consent screen and
-                    add yourself as a test user. Create a Web application client
-                    with this authorized JavaScript origin.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigator.clipboard
-                        .writeText(location.origin)
-                        .then(() => tell("Copied"))
-                    }
-                  >
-                    {location.origin}
-                    <Copy />
-                  </button>
-                  <label>
-                    Public client ID
-                    <input
-                      name="client"
-                      required
-                      defaultValue={client}
-                      pattern="[0-9]+[a-zA-Z0-9\-]*\.apps\.googleusercontent\.com"
-                      placeholder="…apps.googleusercontent.com"
-                    />
-                  </label>
-                  <p>
-                    Use the same client on each device. Never enter a client
-                    secret.
-                  </p>
-                  <button className="primary">Save client ID</button>
-                </>
-              ) : locked || modal === "Get started" ? (
-                <>
-                  <p>
-                    {locked
-                      ? "Enter your vault passphrase to access this device."
-                      : "Create a private vault or open one from Drive. Sample data stays behind. Keep your passphrase safe. It cannot be recovered."}
-                  </p>
-                  <label>
-                    Vault passphrase
-                    <input
-                      type="password"
-                      autoComplete={
-                        locked ? "current-password" : "new-password"
-                      }
-                      name="pass"
-                      minLength={12}
-                      required
-                      placeholder="At least 12 characters"
-                    />
-                  </label>
-                  {!locked && (
-                    <label>
-                      Confirm for new vault
-                      <input
-                        type="password"
-                        autoComplete="new-password"
-                        name="pass2"
-                        placeholder="Repeat passphrase"
-                      />
-                    </label>
-                  )}
-                  {locked ? (
-                    <button className="primary">Unlock</button>
-                  ) : (
-                    <>
-                      {client ? (
-                        <>
-                          <button value="create" className="primary">
-                            <Cloud />
-                            Continue with Google
-                          </button>
-                          <button value="restore">
-                            Open existing Drive vault
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="primary"
-                          onClick={() => popup("Google setup")}
-                        >
-                          <Cloud />
-                          Set up Google sync
-                        </button>
-                      )}
-                      <button value="local">
-                        <Lock />
-                        Start on this device
-                      </button>
-                      {client && setup}
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {page === "Calendar" ? (
                       <label>
-                        Restore an encrypted backup
-                        <input
-                          type="file"
-                          accept=".json"
-                          onChange={async (e) => {
-                            const file = e.target.files?.[0],
-                              pass = String(
-                                new FormData(e.target.form!).get("pass"),
-                              );
-                            if (!file) return;
-                            e.target.value = "";
-                            wait(true);
-                            try {
-                              const next = await unlock(
-                                pass,
-                                JSON.parse(await file.text()),
-                              );
-                              rows(next);
-                              await save(next);
-                              location.reload();
-                            } catch {
-                              fail(
-                                "Enter the original passphrase before choosing a valid backup.",
-                              );
-                            } finally {
-                              wait(false);
-                            }
-                          }}
-                        />
+                        Contact
+                        <select
+                          required
+                          name="person"
+                          defaultValue={entry.person || ""}
+                        >
+                          <option value="">Choose a contact</option>
+                          {people.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
                       </label>
-                    </>
-                  )}
-                </>
-              ) : isContact ? (
-                <>
-                  {fields.map((f) => (
-                    <label key={f}>
-                      {f}
-                      <input
-                        name={f}
-                        type={
-                          f === "email"
-                            ? "email"
-                            : f === "phone"
-                              ? "tel"
-                              : "text"
-                        }
-                        required={f === "name"}
-                        defaultValue={modal === "Edit contact" ? r[f] : ""}
-                        placeholder={
-                          f === "circles"
-                            ? "Friends, Work"
-                            : f === "LinkedIn"
-                              ? "https://www.linkedin.com/in/…"
-                              : ""
-                        }
-                      />
-                    </label>
-                  ))}
-                  <button className="primary">Save contact</button>
-                  {modal === "Edit contact" && (
-                    <button
-                      type="button"
-                      className="danger"
-                      onClick={async () => {
-                        if (
-                          confirm(
-                            "Remove this contact from Power Contacts only?",
-                          ) &&
-                          (await edit(r.id, { deleted: "yes" }))
-                        )
-                          show(false);
-                      }}
-                    >
-                      <Trash2 />
-                      Delete contact
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  {page === "Calendar" ? (
-                    <label>
-                      Contact
-                      <select
-                        required
-                        name="person"
-                        defaultValue={entry.person || ""}
-                      >
-                        <option value="">Choose a contact</option>
-                        {people.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
+                    ) : (
+                      <p>{r?.name}</p>
+                    )}
+                    {modal === "Reminder" && (
+                      <label className="promise">
+                        <input
+                          type="checkbox"
+                          name="promise"
+                          defaultChecked={!!entry.promise}
+                        />
+                        I promised to do this
+                      </label>
+                    )}
+                    {!["Reminder", "Note"].includes(modal) && (
+                      <select name="kind" defaultValue={entry.kind}>
+                        {["Meeting", "Call", "Coffee", "Message", "Other"].map(
+                          (s) => (
+                            <option key={s}>{s}</option>
+                          ),
+                        )}
                       </select>
-                    </label>
-                  ) : (
-                    <p>{r?.name}</p>
-                  )}
-                  {modal === "Reminder" && (
-                    <label className="promise">
-                      <input
-                        type="checkbox"
-                        name="promise"
-                        defaultChecked={!!entry.promise}
-                      />
-                      I promised to do this
-                    </label>
-                  )}
-                  {!["Reminder", "Note"].includes(modal) && (
-                    <select name="kind" defaultValue={entry.kind}>
-                      {["Meeting", "Call", "Coffee", "Message", "Other"].map(
-                        (s) => (
-                          <option key={s}>{s}</option>
-                        ),
-                      )}
-                    </select>
-                  )}
-                  <textarea
-                    name="text"
-                    required
-                    defaultValue={entry.text}
-                    placeholder={
-                      modal === "Reminder"
-                        ? "What should you remember?"
-                        : "Write something…"
-                    }
-                  />
-                  <input
-                    name="date"
-                    aria-label="Date"
-                    type="date"
-                    required
-                    max={modal === "Reminder" ? undefined : date()}
-                    defaultValue={entry.date || date()}
-                  />
-                  <button className="primary">Save</button>
-                  {entry.id && (
-                    <button
-                      type="button"
-                      className="danger"
-                      onClick={() => edit(entry.id, { deleted: "yes" })}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </>
-              )}
-            </fieldset>
+                    )}
+                    {modal === "Note" ? (
+                      <>
+                        <textarea
+                          name="text"
+                          required
+                          defaultValue={entry.text}
+                          placeholder="Write something…"
+                        />
+                        <input
+                          name="date"
+                          aria-label="Date"
+                          type="date"
+                          required
+                          max={date()}
+                          defaultValue={entry.date || date()}
+                        />
+                      </>
+                    ) : (
+                      <QuickEntry kind={modal} entry={entry} />
+                    )}
+                    <button className="primary">Save</button>
+                    {entry.id && (
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={() => edit(entry.id, { deleted: "yes" })}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </>
+                )}
+              </fieldset>
+            )}
             {busy && <p>Working…</p>}
             {error && (
               <p className="danger" role="alert">

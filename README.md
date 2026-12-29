@@ -6,6 +6,14 @@ An installable, offline-capable personal address book for phones and desktops. B
 
 Organize people with circles and favorites, keep private notes, log conversations and set dated reminders. **Reconnect** uses each person’s check-in interval (90 days by default) and includes people without a known contact date. Reminders appear in the app only. Save a LinkedIn profile URL on a contact to open it directly.
 
+## Quick entry and appearance
+
+Choose **Relationship → Edit relationship** to pick multiple answers in Person, Connection and Follow-up. Each question has an optional Add detail field. Choices are searchable, stored separately from your notes and encrypted with the contact. Select a check-in interval or enter a custom number of days. Overview shows saved questions for your next conversation.
+
+When logging an interaction or scheduling a reminder, tap a suggestion and a relative date to save without typing. You can edit the wording before saving.
+
+**Settings → Appearance** has System, Light and Dark options. System follows the device setting. The preference is local to this browser. Installed app icons may take longer to refresh than the interface.
+
 ## Install
 
 Open the published site in Safari on iPhone and use Share → Add to Home Screen. In Chrome or Edge, choose Install from the browser menu. Open the installed app before setting up the vault. Some browsers isolate installed apps from ordinary tabs. Let the first online load finish before going offline.

@@ -80,6 +80,9 @@ export function sample() {
     date: date(0),
   });
   change(db, "0", {
+    personalityChoices: "Thoughtful|Creative",
+    channelChoices: "Email|Coffee",
+    interestsChoices: "Photography|Outdoors|Design",
     personality: "Reflective in groups. Prefers a short email before a call.",
     context: "Design conference in San Francisco",
     interests: "Film photography, coastal hikes",
