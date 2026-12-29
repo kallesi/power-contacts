@@ -42,5 +42,5 @@ with sync_playwright() as pw:
     p.get_by_text('Reflective in groups.',exact=False).wait_for()
     click('Overview')
     p.get_by_text('How was the trip?',exact=False).wait_for()
-    assert not p.get_by_text('Remind',exact=True).count()
+    assert p.get_by_text('Remind',exact=True).is_visible()
     print('Dark, light, system, prompt choices and note preservation passed')

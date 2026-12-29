@@ -1,7 +1,9 @@
+import { ReminderRow, reminderClass, type ReminderActions } from "./Reminders";
 import { Picker } from "./Picker";
 import { useState } from "react";
 import {
   CalendarDays,
+  Bell,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -321,12 +323,17 @@ export function Dashboard({
     </div>
   );
 }
-type CalendarProps = Props & {
-  day: string;
-  pick: (d: string) => void;
-  edit: (e: Row) => void;
-};
+type CalendarProps = Props &
+  ReminderActions & {
+    reminders: Row[];
+    day: string;
+    pick: (d: string) => void;
+  };
 export function Calendar({
+  today,
+  reminders,
+  busy,
+  toggle,
   people,
   events,
   day,
@@ -334,12 +341,28 @@ export function Calendar({
   edit,
   visit,
 }: CalendarProps) {
-  const today = date(),
-    first = day.slice(0, 8) + "01",
+  const first = day.slice(0, 8) + "01",
     start = shift(first, -((localDay(first).getDay() + 6) % 7));
   const index = new Map(people.map((p) => [p.id, p.name]));
   const byDay = new Map<string, Row[]>();
-  for (const e of events) {
+  const queue = reminders.filter((r) => !r.done && r.date !== day);
+  const renderReminder = (item: Row) => (
+    <ReminderRow
+      key={item.id}
+      item={item}
+      name={index.get(item.person)}
+      visit={visit}
+      today={today}
+      busy={busy}
+      toggle={toggle}
+      edit={edit}
+    />
+  );
+  for (const e of [
+    ...reminders.filter((r) => !r.done),
+    ...events,
+    ...reminders.filter((r) => r.done),
+  ]) {
     if (e.kind === "Note") continue;
     const group = byDay.get(e.date) || [];
     group.push(e);
@@ -361,6 +384,14 @@ export function Calendar({
         >
           <Plus />
           Log interaction
+        </button>
+        <button
+          className="outline"
+          disabled={!people.length}
+          onClick={() => edit({ kind: "Reminder", date: day })}
+        >
+          <Bell />
+          Remind
         </button>
       </header>
       <div className="schedule">
@@ -402,7 +433,14 @@ export function Calendar({
                     <strong>{+d.slice(8)}</strong>
                     <div>
                       {entries.slice(0, 2).map((e) => (
-                        <span className="conversation" key={e.id}>
+                        <span
+                          className={
+                            e.kind === "Reminder"
+                              ? reminderClass(e, today)
+                              : "conversation"
+                          }
+                          key={e.id}
+                        >
                           {index.get(e.person)}
                         </span>
                       ))}
@@ -416,38 +454,57 @@ export function Calendar({
           </div>
           <div className="legend">
             <span className="conversation">Conversation</span>
+            <span className="task">Reminder</span>
+            <span className="commitment">Due today</span>
+            <span className="pastDue">Overdue</span>
+            <span className="done">Completed</span>
           </div>
         </section>
-        <section className="tile agenda">
-          <h3>
-            <CalendarDays />
-            {localDay(day).toLocaleDateString("en-US", {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </h3>
-          {!selected.length && (
-            <p>
-              {people.length
-                ? "No conversations logged."
-                : "Add a contact first to log a conversation."}
-            </p>
+        <div className="agendaStack">
+          <section className="tile agenda">
+            <h3>
+              <CalendarDays />
+              {localDay(day).toLocaleDateString("en-US", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
+            </h3>
+            {!selected.length && (
+              <p>
+                {people.length
+                  ? "No entries for this day."
+                  : "Add a contact first to log a conversation."}
+              </p>
+            )}
+            {selected.map((e) =>
+              e.kind === "Reminder" ? (
+                renderReminder(e)
+              ) : (
+                <div className="event" key={e.id}>
+                  <button className="link" onClick={() => visit(e.person)}>
+                    {index.get(e.person)}
+                    <ArrowUpRight />
+                  </button>
+                  <button className="eventText" onClick={() => edit(e)}>
+                    <span className="conversation">{e.kind}</span>
+                    {e.text}
+                  </button>
+                </div>
+              ),
+            )}
+          </section>
+          {queue.length > 0 && (
+            <section className="tile">
+              <h3>
+                <Bell />
+                Other reminders · {queue.length}
+              </h3>
+              <div className="reminderQueue">{queue.map(renderReminder)}</div>
+            </section>
           )}
-          {selected.map((e) => (
-            <div className="event" key={e.id}>
-              <button className="link" onClick={() => visit(e.person)}>
-                {index.get(e.person)}
-                <ArrowUpRight />
-              </button>
-              <button className="eventText" onClick={() => edit(e)}>
-                <span className="conversation">{e.kind}</span>
-                {e.text}
-              </button>
-            </div>
-          ))}
-        </section>
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { measure, shift, heat } from "../src/metrics.ts";
+import { reminderDates, measure, shift, heat } from "../src/metrics.ts";
 test("Reach deduplicates people and respects period boundaries", () => {
   const today = "2024-03-01";
   assert.equal(shift(today, -1), "2024-02-29");
@@ -46,4 +46,16 @@ test("Warmth fades by calendar days and defaults to cold without a conversation"
     ),
     [3, 3, 2, 2, 1, 1, 0, 0],
   );
+});
+test("Reminder shortcuts use local days and clamp month ends", () => {
+  assert.deepEqual(reminderDates("2024-01-31"), {
+    Today: "2024-01-31",
+    "1w": "2024-02-07",
+    "1m": "2024-02-29",
+    "3m": "2024-04-30",
+    "1y": "2025-01-31",
+  });
+  assert.equal(reminderDates("2024-02-29")["1y"], "2025-02-28");
+  assert.equal(reminderDates("2026-12-31")["1m"], "2027-01-31");
+  assert.equal(reminderDates("2026-03-07")["1w"], "2026-03-14");
 });

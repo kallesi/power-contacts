@@ -51,3 +51,23 @@ export function heat(last: string | undefined, today: string) {
   anniversary.setFullYear(anniversary.getFullYear() + 1);
   return localDay(today) < anniversary ? 1 : 0;
 }
+
+export function reminderDates(today: string) {
+  function months(n: number) {
+    const d = localDay(today);
+    const day = d.getDate();
+    d.setMonth(d.getMonth() + n + 1, 0);
+    const month = [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, "0"),
+    ].join("-");
+    return month + "-" + String(Math.min(day, d.getDate())).padStart(2, "0");
+  }
+  return {
+    Today: today,
+    "1w": shift(today, 7),
+    "1m": months(1),
+    "3m": months(3),
+    "1y": months(12),
+  };
+}

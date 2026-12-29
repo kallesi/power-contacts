@@ -1,4 +1,5 @@
 import { useMobileBack, isMobile } from "./mobileBack";
+import { ReminderFields, ReminderRow, useToday } from "./Reminders";
 import { Warmth, heat, levels } from "./Warmth";
 import { DeleteContact } from "./DeleteContact";
 import { Picker, contacts } from "./Picker";
@@ -29,7 +30,13 @@ import {
 import { ContactName } from "./ContactName";
 import { profileUrl, linkedIn, whatsapp } from "./shortcuts";
 import { updateApp } from "./update";
-import { useEffect, useState, useRef, type FormEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+  type FormEvent,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   Users,
@@ -42,6 +49,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   CalendarDays,
+  Bell,
   NotebookPen,
   Grip,
   Search,
@@ -193,7 +201,12 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   const circleData = circleIndex(all);
   const { groups, tint: circleColor } = circleData;
   const live = new Set(people.map((p) => p.id));
-  const today = date();
+  const today = useToday();
+  const reminders = all
+    .filter((r) => r.kind === "Reminder" && live.has(r.person) && r.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const pending = reminders.filter((r) => !r.done);
+  const due = pending[0]?.date;
   const events = all
     .filter(
       (r) => r.kind !== "person" && r.kind !== "Reminder" && live.has(r.person),
@@ -285,6 +298,28 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   ).length;
   const missing = people.filter((p) => p.missing).length;
   const attention = conflicts + duplicates + missing;
+  const editor = useRef<HTMLFormElement>(null);
+  const discard = useRef<HTMLDialogElement>(null);
+  const original = useRef<string | undefined>(undefined);
+  function interactionDraft() {
+    const form = editor.current;
+    if (!form || !discard.current) return;
+    return JSON.stringify([...new FormData(form)]);
+  }
+  useLayoutEffect(() => {
+    original.current = interactionDraft();
+  }, [modal, entry.id]);
+  function dismiss() {
+    if (busy || locked) return;
+    if (discard.current?.open) {
+      discard.current.close();
+    } else if (
+      original.current !== undefined &&
+      original.current !== interactionDraft()
+    ) {
+      discard.current?.showModal();
+    } else popup("");
+  }
   function popup(s: string, initial = 0) {
     promptStart(initial);
     if (busy && s) return;
@@ -332,7 +367,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   }
   function back() {
     if (busy || locked) return;
-    if (modal) popup("");
+    if (modal) dismiss();
     else if (detail) show(false);
     else if (page === "Network" && networkTab !== "Overview")
       changeNetworkTab("Overview");
@@ -646,7 +681,14 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     <button
       key={name}
       title={name}
-      className={page === name ? "on" : ""}
+      className={
+        (page === name ? "on" : "") +
+        (i && due && due <= today
+          ? due < today
+            ? " hasDue late"
+            : " hasDue"
+          : "")
+      }
       onClick={() => route(name)}
     >
       {i ? <CalendarDays /> : <ChartNoAxesCombined />}
@@ -750,6 +792,10 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     add: () => popup("New contact"),
   };
   const r = person;
+  const personalReminders = pending.filter((e) => e.person === r?.id);
+  function toggleReminder(item: Row) {
+    void edit(item.id, { done: item.done ? "" : "yes" });
+  }
   function fieldNotice(field: string, value?: string, withLabel = false) {
     if (!r) return null;
     const diff = difference(r, field, value);
@@ -850,8 +896,10 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       {...swipe}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          if (!locked && !busy) popup("");
-          if (!modal) show(false);
+          if (modal) {
+            e.preventDefault();
+            dismiss();
+          } else show(false);
         }
       }}
     >
@@ -915,6 +963,10 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         {page === "Calendar" ? (
           <Calendar
             day={day}
+            today={today}
+            reminders={reminders}
+            toggle={toggleReminder}
+            busy={busy}
             pick={pickDay}
             edit={editEvent}
             people={people}
@@ -1300,6 +1352,14 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     Email
                   </a>
                 )}
+                <button onClick={() => popup("Quick log")}>
+                  <Clock3 />
+                  Quick log
+                </button>
+                <button onClick={() => popup("Reminder")}>
+                  <Bell />
+                  Remind
+                </button>
               </div>
             </div>
             <div className="tabs">
@@ -1317,6 +1377,26 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
               )}
             </div>
             <div className="cards">
+              {tab === "Overview" && personalReminders.length > 0 && (
+                <>
+                  <h3>
+                    <Bell />
+                    Reminders · {personalReminders.length}
+                  </h3>
+                  <section className="reminderQueue">
+                    {personalReminders.map((item) => (
+                      <ReminderRow
+                        key={item.id}
+                        item={item}
+                        today={today}
+                        busy={busy}
+                        toggle={toggleReminder}
+                        edit={editEvent}
+                      />
+                    ))}
+                  </section>
+                </>
+              )}
               {tab === "Network" && (
                 <ContactPaths {...networkProps} anchor={r} />
               )}
@@ -1475,10 +1555,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         <div
           className={quickGoogle ? "shade accountShade" : "shade"}
           onClick={(e) => {
-            if (e.target === e.currentTarget && !locked && !busy) popup("");
+            if (e.target === e.currentTarget) dismiss();
           }}
         >
           <form
+            ref={editor}
             aria-busy={busy}
             className={
               modal === "Relationship profile"
@@ -1501,7 +1582,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   type="button"
                   disabled={busy}
                   title="Close"
-                  onClick={() => popup("")}
+                  onClick={dismiss}
                 >
                   <X />
                 </button>
@@ -1533,7 +1614,51 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                   ].includes(modal) && (
                     <p>Demo only · Changes disappear on reload.</p>
                   )}
-                {inCenter ? (
+                {modal === "Quick log" ? (
+                  <>
+                    <h3>{r.name} · Today</h3>
+                    <p>Choose an interaction to log it now.</p>
+                    <div className="quickKinds">
+                      {(
+                        [
+                          ["Call", Phone],
+                          ["Message", MessageCircle],
+                          ["Meeting", Users],
+                          ["Coffee", Coffee],
+                          ["Other", MessagesSquare],
+                        ] as const
+                      ).map(([kind, Icon]) => (
+                        <button
+                          className="outline"
+                          type="button"
+                          key={kind}
+                          onClick={async () => {
+                            if (
+                              await edit(crypto.randomUUID(), {
+                                kind,
+                                date: date(),
+                                person: r.id,
+                                text: "Caught up",
+                              })
+                            )
+                              tell(kind + " logged · " + r.name);
+                          }}
+                        >
+                          <Icon />
+                          {kind}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      className="link"
+                      type="button"
+                      onClick={() => popup("Interaction")}
+                    >
+                      Choose another date or add details
+                      <ChevronRight />
+                    </button>
+                  </>
+                ) : inCenter ? (
                   <SyncCenter
                     key={localStorage.pcContactsChecked}
                     people={all}
@@ -2252,7 +2377,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     ) : (
                       <p>{r?.name}</p>
                     )}
-                    {modal !== "Note" && (
+                    {modal !== "Note" && modal !== "Reminder" && (
                       <Picker
                         label="Interaction type"
                         name="kind"
@@ -2266,7 +2391,9 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                         ]}
                       />
                     )}
-                    {modal === "Note" ? (
+                    {modal === "Reminder" ? (
+                      <ReminderFields entry={entry} today={today} />
+                    ) : modal === "Note" ? (
                       <>
                         <textarea
                           name="text"
@@ -2284,7 +2411,43 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                         />
                       </>
                     ) : (
-                      <QuickEntry kind={modal} entry={entry} />
+                      <>
+                        <QuickEntry kind={modal} entry={entry} />
+                        <dialog
+                          ref={discard}
+                          className="deleteBox"
+                          aria-labelledby="discardTitle"
+                          onKeyDown={(e) => e.stopPropagation()}
+                        >
+                          <h2 id="discardTitle">
+                            Are you sure you want to discard your changes?
+                          </h2>
+                          <p>Your unsaved interaction details will be lost.</p>
+                          <footer>
+                            <button
+                              type="button"
+                              className="outline"
+                              onClick={() => {
+                                discard.current?.close();
+                                editor.current
+                                  ?.querySelector("textarea")
+                                  ?.focus();
+                              }}
+                            >
+                              Keep editing
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                discard.current?.close();
+                                popup("");
+                              }}
+                            >
+                              Discard
+                            </button>
+                          </footer>
+                        </dialog>
+                      </>
                     )}
                     <button className="primary">Save</button>
                     {entry.id && (

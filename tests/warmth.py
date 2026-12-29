@@ -23,5 +23,5 @@ with sync_playwright() as pw:
     tap('Delete contact')
     dialog.locator('footer button').last.tap()
     p.locator('form').wait_for(state='hidden')
-    assert not p.get_by_text('Reminders',exact=True).count()
+    assert not p.locator('.reminderRow').count()
     print('Warmth sort, cold contacts and in-app deletion passed')

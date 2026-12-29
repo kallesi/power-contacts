@@ -1,0 +1,65 @@
+"""Calendar days, due states and encrypted local reminder persistence."""
+from playwright.sync_api import sync_playwright
+from datetime import datetime, timezone
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path='/usr/bin/chromium')
+    p=browser.new_page(viewport=dict(width=320,height=700),has_touch=True,is_mobile=True,color_scheme='dark',timezone_id='America/Los_Angeles')
+    p.set_default_timeout(6000)
+    p.clock.install(time=datetime(2026,2,1,7,30,tzinfo=timezone.utc))
+    p.goto('http://localhost:4173/')
+    def hit(label):
+        p.get_by_text(label,exact=True).filter(visible=True).last.click()
+    hit('Get started')
+    for field in p.locator('input[type=password]').all():
+        field.fill('calendar test passphrase')
+    hit('Start on this device')
+    hit('Add a contact')
+    p.fill('input[name=name]','Rem Test')
+    hit('Save contact')
+    hit('Remind')
+    assert p.input_value('input[name=text]')=='Catch up'
+    day=p.locator('input[name=date]')
+    for key,value in [('1w','2026-02-07'),('1m','2026-02-28'),('3m','2026-04-30'),('1y','2027-01-31'),('Today','2026-01-31')]:
+        hit(key)
+        assert day.input_value()==value
+    assert p.locator('form').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    hit('Save')
+    card=p.locator('main .reminderRow')
+    card.get_by_text('Due today').wait_for()
+    p.clock.fast_forward(31*60*1000)
+    card.get_by_text('Overdue').wait_for()
+    assert 'Never contacted' in p.locator('.summary .warmth').inner_text()
+    p.reload()
+    p.fill('input[name=pass]','calendar test passphrase')
+    hit('Unlock')
+    p.locator('.bar .late').wait_for()
+    hit('Calendar')
+    queue=p.locator('.planner .reminderRow')
+    queue.get_by_text('Overdue').wait_for()
+    queue.get_by_text('Catch up').click()
+    hit('1w')
+    p.fill('input[name=text]','Coffee')
+    hit('Save')
+    queue.get_by_text('Upcoming').wait_for()
+    assert not p.locator('.bar .hasDue').count()
+    queue.get_by_title('Complete reminder').click()
+    queue.get_by_text('Completed').wait_for()
+    queue.get_by_title('Reopen reminder').click()
+    queue.get_by_text('Upcoming').wait_for()
+    queue.get_by_text('Coffee').click()
+    hit('Remove')
+    queue.wait_for(state='hidden')
+    p.locator('.planner header').get_by_text('Remind').click()
+    picker=p.get_by_role('combobox',name='Contact',exact=True)
+    picker.fill('rem test')
+    picker.press('Enter')
+    assert day.input_value()=='2026-02-08'
+    p.locator('.duePresets').get_by_text('Today').click()
+    hit('Save')
+    queue.get_by_text('Due today').wait_for()
+    for width in [320,390,768,1360]:
+        p.set_viewport_size(dict(width=width,height=820))
+        assert p.locator('.planner').evaluate('e=>e.scrollWidth<=e.clientWidth+1'),width
+    card.get_by_title('Complete reminder').click()
+    queue.get_by_text('Completed').wait_for()
+    print('Reminder defaults, shortcuts, local midnight, vault reload, calendar and completion passed')
