@@ -35,8 +35,20 @@ with sync_playwright() as pw:
     p.get_by_text('Amelia Chen', exact=True).first.tap()
     card = p.locator('.cover')
     card.wait_for()
-    swipe(dx=-30)
-    assert card.is_visible()
+    # Inspect the transition before releasing, including a reversal.
+    p.wait_for_timeout(300)
+    for x in [300,250,165,270]:
+        session.send('Input.dispatchTouchEvent', {
+            'type':'touchStart' if x==300 else 'touchMove',
+            'touchPoints':[dict(x=x,y=380)]
+        })
+        if x!=300:
+            p.wait_for_function("dx => Math.abs(document.querySelector('main').getBoundingClientRect().x-dx)<2",arg=x-300)
+            assert p.locator('.directory').is_visible()
+    session.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]})
+    p.wait_for_timeout(350)
+    assert card.is_visible() and p.locator('main').bounding_box()['x']==0
+    assert not p.locator('.directory').is_visible()
     swipe(dx=-90,dy=-170)
     assert card.is_visible()
     swipe()

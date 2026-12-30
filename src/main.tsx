@@ -354,10 +354,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
       changeNetworkTab("Overview");
     else if (page || filter !== filters[0]) view(filters[0]);
   }
-  const swipe = useMobileBack(
+  useMobileBack(
     !!(detail || page || filter !== filters[0] || (modal && !locked)),
     back,
     !busy && (!modal || preferences),
+    JSON.stringify([modal, detail, page, networkTab, filter, id]),
   );
   useEffect(() => {
     if (
@@ -886,7 +887,11 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         (page ? "report " : "") +
         (minimized ? "wide minimized" : !r ? "wide" : "")
       }
-      {...swipe}
+      data-back-label={
+        page === "Network" && networkTab !== "Overview"
+          ? "Network"
+          : "All contacts"
+      }
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           if (modal) {

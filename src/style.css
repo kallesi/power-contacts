@@ -1028,3 +1028,41 @@ nav .quickLog {
     font-size: clamp(10px, 2.9vw, 11px);
   }
 }
+
+/* The directory stays mounted and keeps its scroll position under a card. */
+.app[data-back-drag] {
+  position: relative;
+  isolation: isolate;
+}
+.app .backDrag {
+  background-color: var(--surface);
+  box-shadow: 0 0 32px #0004;
+  will-change: translate;
+  position: relative;
+  z-index: 2;
+}
+.app.opened[data-back-drag] > .directory {
+  display: flex !important;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.app[data-back-drag] > .directory.backDrag {
+  border-radius: 14px;
+}
+.app[data-back-drag]:has(> .directory.backDrag)::before {
+  content: attr(data-back-label) "  →";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: 20px;
+  color: var(--link);
+  background: linear-gradient(120deg, var(--shade), var(--soft));
+  font-weight: 600;
+}
+.app[data-back-drag="right"]:has(> .directory.backDrag)::before {
+  content: "←  " attr(data-back-label);
+  justify-content: flex-start;
+}
