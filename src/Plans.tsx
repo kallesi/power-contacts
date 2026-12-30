@@ -1,3 +1,4 @@
+import type { FamilyIndex } from "./family";
 import { Avatar } from "./Avatar";
 import { Picker } from "./Picker";
 import { useState } from "react";
@@ -29,6 +30,7 @@ const format = (v: string) =>
     year: "numeric",
   });
 type Props = {
+  family: FamilyIndex;
   people: Row[];
   all: Row[];
   commit: Commit;
@@ -38,6 +40,7 @@ type Props = {
   add: () => void;
 };
 export function Plans({
+  family,
   people,
   all,
   commit,
@@ -59,13 +62,15 @@ export function Plans({
   const guests = guestIds
     .filter((id) => byId.has(id))
     .map((id) => byId.get(id)!);
-  const groups = Array.from(new Set(people.flatMap(circles))).sort();
-  const represented = new Set(guests.flatMap(circles));
+  const groups = Array.from(
+    new Set(people.flatMap((p) => family.expand(circles(p)))),
+  ).sort();
+  const represented = new Set(guests.flatMap(family.roots));
   const matches = people
     .filter(
       (p) =>
         !guestIds.includes(p.id) &&
-        (!circle || circles(p).includes(circle)) &&
+        (!circle || family.expand(circles(p)).includes(circle)) &&
         [p.name, p.company]
           .join(" ")
           .toLowerCase()
@@ -110,11 +115,11 @@ export function Plans({
     const seen = new Set(represented);
     while (picks.length < 4 && candidates.length) {
       const index = candidates.findIndex((p) =>
-        circles(p).some((g) => !seen.has(g)),
+        family.roots(p).some((g) => !seen.has(g)),
       );
       const [p] = candidates.splice(Math.max(0, index), 1);
       picks.push(p);
-      for (const g of circles(p)) seen.add(g);
+      for (const g of family.roots(p)) seen.add(g);
     }
     choose(picks.map((p) => p.id));
   }

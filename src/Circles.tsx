@@ -30,15 +30,8 @@ export const palette = [
   "#c44e70",
   "#8849a4",
 ];
-export const circles = (p: Row) =>
-  Array.from(
-    new Set(
-      (p.circles || "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
-  );
+export { circles } from "./family";
+import { circles, familyIndex } from "./family";
 const canonical = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 export function circleIndex(all: Row[]) {
   const names = new Set<string>(),
@@ -51,11 +44,13 @@ export function circleIndex(all: Row[]) {
     if (p.kind === "person" && !p.archived)
       for (const c of circles(p)) names.add(c);
   }
+  const family = familyIndex(all, names);
+  if (family.children.length) names.add(family.parent);
   const groups = Array.from(names).sort((a, b) => a.localeCompare(b));
   groups.forEach((g, i) => {
     if (!colors.has(g)) colors.set(g, palette[i % palette.length]);
   });
-  return { groups, tint: (g: string) => colors.get(g) || "#64748b" };
+  return { groups, family, tint: (g: string) => colors.get(g) || "#64748b" };
 }
 // Older vaults store only memberships. Keep empty circles and their colors
 // when the last person leaves or an alphabetically earlier circle is added.
@@ -114,16 +109,9 @@ const relatives = [
   "Stepsibling",
   "Godparent",
 ];
-const branches = [
-  "Immediate family",
-  "Extended family",
-  "Mother’s side",
-  "Father’s side",
-  "In-laws",
-  "Chosen family",
-];
 export function CirclePicker({
   compact,
+  family,
   people,
   role,
   groups,
@@ -147,14 +135,13 @@ export function CirclePicker({
       "Classmate",
     ]),
   );
-  const [chosen, set] = useState(initial),
+  const [chosen, set] = useState(() => family.expand(initial)),
     [draft, input] = useState("");
-  const family =
-    relatives.includes(personalRole) ||
-    chosen.some((g) => canonical(g) === "family" || branches.includes(g));
+  const showFamily =
+    relatives.includes(personalRole) || chosen.includes(family.parent);
   const names = Array.from(
     new Map(
-      [...groups, ...chosen, "Family", ...(family ? branches : [])].map((g) => [
+      [...groups, ...chosen, family.parent, ...family.options].map((g) => [
         canonical(g),
         g,
       ]),
@@ -165,9 +152,36 @@ export function CirclePicker({
     .map((s) => s.trim())
     .filter(Boolean)
     .map((s) => names.find((n) => canonical(n) === canonical(s)) || s);
-  const values = Array.from(
-    new Map([...typed, ...chosen].map((g) => [canonical(g), g])).values(),
+  const values = family.expand(
+    Array.from(
+      new Map([...typed, ...chosen].map((g) => [canonical(g), g])).values(),
+    ),
   );
+  function choice(g: string) {
+    const active = chosen.includes(g);
+    return (
+      <button
+        type="button"
+        key={g}
+        aria-pressed={active}
+        style={colorStyle(tint(g))}
+        onClick={() =>
+          set(
+            active
+              ? chosen.filter(
+                  (n) =>
+                    n !== g && (g !== family.parent || !family.isBranch(n)),
+                )
+              : family.expand([...chosen, g]),
+          )
+        }
+      >
+        <i />
+        {g}
+        {active && <Check />}
+      </button>
+    );
+  }
   function add() {
     set(values);
     input("");
@@ -192,25 +206,13 @@ export function CirclePicker({
       {!compact && <small>Circles</small>}
       <input type="hidden" name="circles" value={values.join(", ")} />
       <div className="circleChoices">
-        {names.map((g) => (
-          <button
-            type="button"
-            key={g}
-            aria-pressed={chosen.includes(g)}
-            style={colorStyle(tint(g))}
-            onClick={() =>
-              set(
-                chosen.includes(g)
-                  ? chosen.filter((x) => x !== g)
-                  : [...chosen, g],
-              )
-            }
-          >
-            <i />
-            {g}
-            {chosen.includes(g) && <Check />}
-          </button>
-        ))}
+        {names.filter((g) => !family.isBranch(g)).map(choice)}
+        {showFamily && (
+          <>
+            <strong className="familyCaption">{family.parent} subgroups</strong>
+            {names.filter(family.isBranch).map(choice)}
+          </>
+        )}
       </div>
       <div className="circleAdd">
         <input
@@ -255,6 +257,7 @@ type Props = Index & {
 };
 export function Circles({
   newContact,
+  family,
   notify,
   selected,
   onSelect,
@@ -273,6 +276,7 @@ export function Circles({
   const [pathId, trace] = useState(""),
     [mode, edit] = useState(""),
     [draft, type] = useState(""),
+    [subgroup, markSubgroup] = useState(false),
     [color, paint] = useState(palette[0]),
     [query, search] = useState(""),
     [limit, more] = useState(40),
@@ -290,7 +294,8 @@ export function Circles({
   const since = date(-29),
     unassigned = people.filter((p) => !circles(p).length);
   const index = new Map(groups.map((g) => [g, [] as Row[]]));
-  for (const p of people) for (const g of circles(p)) index.get(g)?.push(p);
+  for (const p of people)
+    for (const g of family.expand(circles(p))) index.get(g)?.push(p);
   const stats = groups
     .map((name) => {
       const members = index.get(name)!;
@@ -301,6 +306,13 @@ export function Circles({
       };
     })
     .sort((a, b) => b.members.length - a.members.length);
+  const ordered = stats
+    .filter((g) => !family.isBranch(g.name))
+    .flatMap((g) =>
+      g.name === family.parent
+        ? [g, ...stats.filter((c) => family.isBranch(c.name))]
+        : [g],
+    );
   const members = index.get(current) || [];
   const anchor = members.find((p) => p.id === pathId);
   const largest = Math.max(1, stats[0]?.members.length || 0);
@@ -321,6 +333,7 @@ export function Circles({
     reveal();
     trace("");
     edit(action);
+    markSubgroup(action !== "new" && family.isBranch(current));
     type(action === "new" ? "" : current);
     paint(
       action === "new"
@@ -347,11 +360,15 @@ export function Circles({
         const ids = new Set(chosen);
         for (const p of people) {
           const list = circles(p);
-          if (ids.has(p.id) !== list.includes(current))
+          if (ids.has(p.id) !== family.expand(list).includes(current))
             change(db, p.id, {
               circles: (ids.has(p.id)
                 ? [...list, current]
-                : list.filter((g) => g !== current)
+                : list.filter(
+                    (g) =>
+                      g !== current &&
+                      (current !== family.parent || !family.isBranch(g)),
+                  )
               ).join(", "),
             });
         }
@@ -363,7 +380,18 @@ export function Circles({
         change(
           db,
           mode === "new" || !metadata ? crypto.randomUUID() : metadata.id,
-          { kind: "circle", name, color },
+          {
+            kind: "circle",
+            name,
+            color,
+            familyKind:
+              mode === "rename" && current === family.parent
+                ? "parent"
+                : canonical(name) !== canonical(family.parent) &&
+                    (subgroup || family.isPreset(name))
+                  ? "branch"
+                  : "",
+          },
         );
       if (mode !== "new")
         for (const p of all) {
@@ -434,9 +462,10 @@ export function Circles({
             Solid color shows people reached in the last 30 days. Each bar
             includes all members.
           </p>
-          {stats.map(({ name, members, active }) => (
+          {ordered.map(({ name, members, active }) => (
             <button
               key={name}
+              className={family.isBranch(name) ? "branchRow" : undefined}
               style={colorStyle(tint(name))}
               aria-pressed={current === name && mode !== "new"}
               onClick={() => {
@@ -463,8 +492,8 @@ export function Circles({
             <p>Create a circle for family, mentors or a community.</p>
           )}
           <small>
-            {people.filter((p) => circles(p).length > 1).length} people belong
-            to multiple circles.
+            {people.filter((p) => family.roots(p).length > 1).length} people
+            belong to multiple circles.
           </small>
         </section>
         <section
@@ -496,6 +525,23 @@ export function Circles({
                 value={draft}
                 onChange={(e) => type(e.target.value)}
               />
+              {(mode === "new" || current !== family.parent) && (
+                <label className="familyToggle">
+                  <input
+                    type="checkbox"
+                    checked={
+                      canonical(draft) !== canonical(family.parent) &&
+                      (subgroup || family.isPreset(draft.trim()))
+                    }
+                    disabled={
+                      family.isPreset(draft.trim()) ||
+                      canonical(draft) === canonical(family.parent)
+                    }
+                    onChange={(e) => markSubgroup(e.target.checked)}
+                  />
+                  Subgroup of {family.parent}
+                </label>
+              )}
               <div className="swatches">
                 {palette.map((c, i) => (
                   <button
@@ -521,16 +567,17 @@ export function Circles({
                 </button>
                 <button onClick={() => reset(current)}>Cancel</button>
               </div>
-              {mode === "rename" && (
-                <button
-                  disabled={busy}
-                  className="danger"
-                  onClick={() => save(true)}
-                >
-                  <Trash2 />
-                  Remove circle
-                </button>
-              )}
+              {mode === "rename" &&
+                (current !== family.parent || !family.children.length) && (
+                  <button
+                    disabled={busy}
+                    className="danger"
+                    onClick={() => save(true)}
+                  >
+                    <Trash2 />
+                    Remove circle
+                  </button>
+                )}
             </>
           ) : anchor ? (
             <>
@@ -574,6 +621,45 @@ export function Circles({
                   </button>
                 )}
               </h3>
+              {family.isBranch(current) && (
+                <button
+                  className="link backToCircle"
+                  onClick={() => reset(family.parent)}
+                >
+                  <ArrowLeft /> {family.parent} subgroup
+                </button>
+              )}
+              {current === family.parent &&
+                (mode === "members" ? (
+                  <small>
+                    Removing a member also removes them from all {family.parent}{" "}
+                    subgroups.
+                  </small>
+                ) : (
+                  <details className="familyOptions">
+                    <summary>
+                      {family.parent} subgroups · {family.children.length}
+                    </summary>
+                    <div className="circleChoices">
+                      {family.options.map((n) => (
+                        <button
+                          key={n}
+                          onClick={() => {
+                            if (groups.includes(n)) reset(n);
+                            else {
+                              start("new");
+                              type(n);
+                              markSubgroup(true);
+                            }
+                          }}
+                        >
+                          {!groups.includes(n) && <Plus />}
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                ))}
               <p>
                 {members.length} members ·{" "}
                 {members.filter((p) => (last.get(p.id) || "") >= since).length}{" "}

@@ -1,3 +1,4 @@
+import type { FamilyIndex } from "./family";
 import {
   useId,
   useState,
@@ -14,6 +15,7 @@ import { contacts, Picker } from "./Picker";
 import type { Row } from "./data";
 import "./graph.css";
 type Props = {
+  family: FamilyIndex;
   visit: (id: string) => void;
   graphContact?: string;
   last: Map<string, string>;
@@ -172,6 +174,7 @@ function GraphNode({
   );
 }
 export function NetworkGraph({
+  family,
   visit,
   graphContact,
   last,
@@ -192,7 +195,7 @@ export function NetworkGraph({
     moved: boolean;
   } | null>(null);
   const graph = connections(people, all);
-  const memberships = new Map(people.map((p) => [p.id, circles(p)]));
+  const memberships = new Map(people.map((p) => [p.id, family.roots(p)]));
   const groups = new Map<string, Row[]>();
   const pairs = new Map<string, { a: string; b: string; members: Row[] }>();
   for (const p of people) {
@@ -210,10 +213,20 @@ export function NetworkGraph({
   const names = Array.from(groups.keys()).sort(
     (a, b) => groups.get(b)!.length - groups.get(a)!.length,
   );
+  // Only top-level memberships generate intersections. A branch is a drill-down.
+  for (const p of people)
+    for (const name of circles(p)) {
+      if (!family.isBranch(name)) continue;
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name)!.push(p);
+    }
   const overlaps = Array.from(pairs.values()).sort(
     (a, b) => b.members.length - a.members.length,
   );
   const filters = chosen.filter((g) => groups.has(g));
+  const branch =
+    filters.length === 1 && family.isBranch(filters[0]) ? filters[0] : "";
+  const familyView = !!branch || filters.includes(family.parent);
   const shortcuts = overlaps
     .filter(
       ({ a, b }) =>
@@ -230,14 +243,16 @@ export function NetworkGraph({
   const visible = filters.length
     ? filters
     : [...featured, ...names.filter((n) => !featured.includes(n))].slice(0, 6);
-  const relevant = people.filter(
-    (p) =>
-      (!filters.length &&
-        (!names.length
-          ? graph.get(p.id)!.size > 0
-          : memberships.get(p.id)!.length > 0)) ||
-      filters.some((g) => memberships.get(p.id)!.includes(g)),
-  );
+  const relevant = branch
+    ? groups.get(branch)!
+    : people.filter(
+        (p) =>
+          (!filters.length &&
+            (!names.length
+              ? graph.get(p.id)!.size > 0
+              : memberships.get(p.id)!.length > 0)) ||
+          filters.some((g) => memberships.get(p.id)!.includes(g)),
+      );
   const shared = pair
     ? relevant.filter((p) =>
         filters.every((g) => memberships.get(p.id)!.includes(g)),
@@ -299,6 +314,14 @@ export function NetworkGraph({
   } else if (!visible.length) {
     place(relevant.sort(byDegree), { ...home, width: 620, height: 460 }, 4, 32);
   } else {
+    if (branch)
+      panels.push({
+        name: family.parent,
+        x: 320,
+        y: 243,
+        radius: 224,
+        total: groups.get(family.parent)!.length,
+      });
     const overlap = shared.length > 0;
     const compact = overlap && visible.length > 2;
     const topCount = compact ? Math.max(2, visible.length - 3) : 2;
@@ -312,15 +335,17 @@ export function NetworkGraph({
       const across = compact
         ? visible.length - topCount
         : Math.min(cols, visible.length - band * cols);
-      const radius = inLens
-        ? compact
-          ? 110
-          : 192
-        : compact
-          ? across === 3
-            ? 96
-            : 106
-          : Math.min(320 / cols - 12, 240 / bands - 10);
+      const radius = branch
+        ? 165
+        : inLens
+          ? compact
+            ? 110
+            : 192
+          : compact
+            ? across === 3
+              ? 96
+              : 106
+            : Math.min(320 / cols - 12, 240 / bands - 10);
       const x = inLens
         ? mid + (i ? 1 : -1) * (compact ? 43 : 116)
         : compact && !band
@@ -339,7 +364,7 @@ export function NetworkGraph({
       panels.push({ name, total: group.length, x, y, radius });
       const rows = group
         .filter((p) =>
-          pair
+          branch || pair
             ? !sharedIds.has(p.id)
             : !sharedIds.has(p.id) &&
               visible.find((g) => memberships.get(p.id)!.includes(g)) === name,
@@ -431,6 +456,7 @@ export function NetworkGraph({
     move(home);
   }
   function toggle(name: string) {
+    if (branch) return choose([name === branch ? family.parent : name]);
     choose(
       filters.includes(name)
         ? filters.filter((f) => f !== name)
@@ -489,7 +515,10 @@ export function NetworkGraph({
             {names.map((n) => (
               <button
                 key={n}
-                aria-pressed={!selected && filters.includes(n)}
+                aria-pressed={
+                  !selected &&
+                  (filters.includes(n) || (!!branch && n === family.parent))
+                }
                 onClick={() => toggle(n)}
               >
                 <i style={{ background: circleColor(n) }} />
@@ -526,6 +555,33 @@ export function NetworkGraph({
             </button>
           </div>
         </div>
+        {!selected &&
+          groups.has(family.parent) &&
+          (familyView || family.children.length > 0) && (
+            <div
+              className={familyView ? "familyStrip expanded" : "familyStrip"}
+              role="group"
+              aria-label={family.parent + " subgroups"}
+            >
+              <button
+                onClick={() => choose([family.parent])}
+                aria-pressed={familyView && !branch}
+              >
+                <i style={{ background: circleColor(family.parent) }} />
+                {family.parent} ›
+              </button>
+              {(familyView ? family.options : family.children).map((n) => (
+                <button
+                  key={n}
+                  disabled={!groups.has(n)}
+                  aria-pressed={branch === n}
+                  onClick={() => choose([branch === n ? family.parent : n])}
+                >
+                  {n} <small>{groups.get(n)?.length ?? 0}</small>
+                </button>
+              ))}
+            </div>
+          )}
         {!selected && shortcuts.length > 0 && (
           <div className="pairStrip" aria-label="Compare circles">
             <Layers />
@@ -645,7 +701,9 @@ export function NetworkGraph({
             })}
             {nodes.map((p) => {
               const pos = points.get(p.id)!,
-                colors = memberships.get(p.id)!.map(circleColor),
+                colors = (branch ? [branch] : memberships.get(p.id)!).map(
+                  circleColor,
+                ),
                 expanded = pos.width * scale >= 72 && pos.height * scale >= 20,
                 width = expanded
                   ? Math.min(pos.width, 168 / scale)
@@ -714,19 +772,27 @@ export function NetworkGraph({
         <p>
           {selected
             ? selected.name + " · " + near?.size + " direct connections"
-            : pair
-              ? shared.length + " in both circles"
-              : overview
-                ? overview.a +
-                  " and " +
-                  overview.b +
-                  " share " +
-                  shared.length +
-                  (shared.length === 1 ? " person." : " people.") +
-                  " Select a pair to compare."
-                : !names.length
-                  ? "Search for anyone to explore their connections."
-                  : "Select two circles to compare their members."}{" "}
+            : branch
+              ? "Showing " +
+                branch +
+                " within " +
+                family.parent +
+                ". Select " +
+                family.parent +
+                " to see everyone."
+              : pair
+                ? shared.length + " in both circles"
+                : overview
+                  ? overview.a +
+                    " and " +
+                    overview.b +
+                    " share " +
+                    shared.length +
+                    (shared.length === 1 ? " person." : " people.") +
+                    " Select a pair to compare."
+                  : !names.length
+                    ? "Search for anyone to explore their connections."
+                    : "Select two circles to compare their members."}{" "}
           {count > nodes.length &&
             "Showing " +
               nodes.length +

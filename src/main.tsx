@@ -208,7 +208,8 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
         (filter === filters[1] && !circles(r).length) ||
         (filter === filters[2] &&
           (temperature < 0 || heat(last.get(r.id), today) === temperature)) ||
-        (filter.startsWith("● ") && circles(r).includes(filter.slice(2)))) &&
+        (filter.startsWith("● ") &&
+          circleData.family.expand(circles(r)).includes(filter.slice(2)))) &&
       Object.entries(criteria).every(([key, v]) => !v || r[key] === v) &&
       q
         .toLowerCase()
@@ -768,6 +769,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
     return perform("resolve", "", next);
   };
   const networkProps = {
+    family: circleData.family,
     openCircle: (name: string) => {
       setActiveCircle(name);
       route("Network");
@@ -1274,7 +1276,7 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                       {r.personalRole}
                     </button>
                   )}
-                  {circles(r).map((c) => (
+                  {circleData.family.expand(circles(r)).map((c) => (
                     <button
                       key={c}
                       style={

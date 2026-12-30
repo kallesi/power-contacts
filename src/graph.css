@@ -511,3 +511,39 @@
 .lensIcon i + i {
   margin-left: -5px;
 }
+.familyStrip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 2px 0 8px;
+}
+.familyStrip button {
+  flex: none;
+  white-space: nowrap;
+  gap: 5px;
+  color: var(--secondary);
+  font-size: 12px;
+  background: var(--well);
+  border-radius: 7px;
+}
+.familyStrip button:first-child {
+  background: transparent;
+  font-weight: 600;
+}
+.familyStrip button[aria-pressed="true"] {
+  color: var(--link);
+  background: var(--soft);
+}
+.familyStrip button:disabled {
+  opacity: 0.68;
+}
+.familyStrip button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.familyStrip.expanded {
+  flex-wrap: wrap;
+  max-height: 130px;
+  overflow: auto;
+}

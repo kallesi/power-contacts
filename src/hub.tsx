@@ -1,3 +1,4 @@
+import type { FamilyIndex } from "./family";
 import { Avatar } from "./Avatar";
 import { NetworkGraph } from "./NetworkGraph";
 import { Layers, Network, X } from "lucide-react";
@@ -27,6 +28,7 @@ import { nextPrompt } from "./prompts";
 import type { Row } from "./data";
 
 type Props = {
+  family: FamilyIndex;
   openCircle: (name: string) => void;
   circleColor: (name: string) => string;
   commit: Commit;
