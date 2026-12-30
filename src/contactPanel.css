@@ -11,7 +11,7 @@
     ),
     radial-gradient(
       ellipse 60% 100% at top right,
-      color-mix(in srgb, #f67fa8 14%, transparent),
+      color-mix(in srgb, #149f9b 14%, transparent),
       transparent
     );
   padding: 16px var(--inset) 10px;
@@ -50,7 +50,7 @@
   inset: auto 2px 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--sunset);
+  background: var(--active-gradient);
 }
 .profile .cards h3,
 .profile .cards section {

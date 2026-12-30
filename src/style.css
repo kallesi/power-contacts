@@ -300,7 +300,7 @@ i {
   font-weight: 600;
 }
 .primary:hover {
-  background: light-dark(#5324bb, #d2bfff);
+  background: light-dark(#084f9f, #91caff);
 }
 .outline,
 .actions > * {
@@ -612,8 +612,8 @@ form a {
   background: light-dark(#def4f0, #12403f);
 }
 .logIcon:is([data-kind="Meeting"], [data-kind="Coffee"]) {
-  color: light-dark(#6850a6, #c3adff);
-  background: light-dark(#eeeaff, #332d52);
+  color: light-dark(#135fa5, #8fc6ff);
+  background: light-dark(#e5f1fc, #1b354d);
 }
 .logIcon:is([data-kind="Promise"], [data-kind="Reminder"]) {
   color: light-dark(#904b04, #ffcd88);

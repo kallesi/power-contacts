@@ -114,6 +114,31 @@
   margin: 0;
   gap: 8px;
 }
+.circleRoster h3 .renameCircle {
+  flex: 1;
+  justify-content: space-between;
+  text-align: left;
+  padding: 5px 7px;
+  margin-left: -7px;
+  font: inherit;
+}
+.renameCircle b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.renameCircle span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--link);
+  font-weight: 550;
+  flex: none;
+}
+.renameCircle svg {
+  width: 14px;
+  height: 14px;
+}
 .swatches button {
   width: 30px;
   height: 30px;
@@ -445,7 +470,7 @@
 }
 .plans {
   container-type: inline-size;
-  --tone: light-dark(#7052ac, #bea7fb);
+  --tone: var(--link);
   --wash: color-mix(in srgb, var(--tone) 12%, var(--surface));
 }
 .plans[data-kind="meal"] {
@@ -467,7 +492,7 @@
   background: var(--surface);
 }
 .planForm .segments button:first-child svg {
-  color: light-dark(#7052ac, #bea7fb);
+  color: var(--link);
 }
 .planForm .segments button:last-child svg {
   color: light-dark(#a45317, #ffb479);

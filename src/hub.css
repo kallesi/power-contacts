@@ -19,7 +19,7 @@
   position: absolute;
   inset: auto 8px 0;
   height: 2px;
-  background: var(--sunset);
+  background: var(--active-gradient);
   transform: scaleX(0);
   visibility: hidden;
   border-radius: 4px 4px 0 0;
@@ -55,7 +55,7 @@
   display: flex;
   gap: 20px;
   align-items: center;
-  background: linear-gradient(112deg, #21183c, #57329d 65%, #963d77);
+  background: linear-gradient(112deg, #0c1a28, #104980 65%, #076b70);
   color: white;
   border: 0;
 }
@@ -99,7 +99,7 @@
 .meter b {
   display: grid;
   place-items: center;
-  background: #312051;
+  background: #102d46;
   width: 86%;
   height: 86%;
   border-radius: 50%;
@@ -311,16 +311,16 @@
   border-color: var(--metric);
 }
 .app .chart i {
-  background: linear-gradient(#ae79fc, #7042dd);
+  background: linear-gradient(#46b3f6, #1264c5);
   border-radius: 5px 5px 1px 1px;
 }
 .app .chart button:hover i {
-  background: linear-gradient(#ff9968, #da508d);
+  background: linear-gradient(#55cfbe, #07847c);
 }
 .top {
   background:
-    radial-gradient(ellipse 42% 230% at 73% 160%, #532755, transparent),
-    linear-gradient(115deg, #100f17, #251a3c 60%, #151220);
+    radial-gradient(ellipse 42% 230% at 73% 160%, #163b4b, transparent),
+    linear-gradient(115deg, #0b1016, #122639 60%, #101a24);
 }
 .app :focus-visible {
   outline: 2px solid var(--ink);

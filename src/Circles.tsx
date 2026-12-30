@@ -21,13 +21,13 @@ import "./circles.css";
 
 export type Commit = (fn: (db: DB) => void) => Promise<boolean | undefined>;
 export const palette = [
-  "#7055be",
+  "#587490",
   "#c16c26",
   "#078774",
   "#286ec9",
-  "#c44e70",
-  "#587490",
   "#1389ac",
+  "#7055be",
+  "#c44e70",
   "#8849a4",
 ];
 export const circles = (p: Row) =>
@@ -309,6 +309,7 @@ export function Circles({
     (g) =>
       (mode === "new" || g !== current) && canonical(g) === canonical(draft),
   );
+  const invalidName = !draft.trim() || draft.includes(",") || conflict;
   function reset(g: string) {
     trace("");
     onSelect(g);
@@ -331,6 +332,7 @@ export function Circles({
     set(members.map((p) => p.id));
   }
   async function save(remove = false) {
+    if (busy || (!remove && mode !== "members" && invalidName)) return;
     if (
       remove &&
       !confirm(
@@ -376,6 +378,8 @@ export function Circles({
     });
     if (ok) {
       reset(remove ? "" : name);
+      if (mode === "rename" && !remove && name !== current)
+        notify("Circle renamed to " + name);
       if (mode === "members") reveal();
     }
   }
@@ -470,10 +474,23 @@ export function Circles({
         >
           {mode === "new" || mode === "rename" ? (
             <>
-              <h3>{mode === "new" ? "New circle" : "Edit circle"}</h3>
+              <h3>{mode === "new" ? "New circle" : "Rename circle"}</h3>
               <input
                 autoFocus
                 aria-label="Circle name"
+                onFocus={(event) => {
+                  if (mode === "rename") event.currentTarget.select();
+                }}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || busy) return;
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void save();
+                  } else if (event.key === "Escape") {
+                    event.stopPropagation();
+                    reset(current);
+                  }
+                }}
                 placeholder="Circle name"
                 maxLength={48}
                 value={draft}
@@ -497,9 +514,7 @@ export function Circles({
               <div className="circleControls">
                 <button
                   className="primary"
-                  disabled={
-                    busy || !draft.trim() || draft.includes(",") || conflict
-                  }
+                  disabled={busy || invalidName}
                   onClick={() => save()}
                 >
                   Save circle
@@ -543,10 +558,21 @@ export function Circles({
             <>
               <h3>
                 <i />
-                {current}
-                <button title="Edit circle" onClick={() => start("rename")}>
-                  <Pencil />
-                </button>
+                {mode === "members" ? (
+                  current
+                ) : (
+                  <button
+                    className="renameCircle"
+                    title="Edit circle"
+                    aria-label={"Rename circle " + current}
+                    onClick={() => start("rename")}
+                  >
+                    <b>{current}</b>
+                    <span>
+                      <Pencil /> Rename
+                    </span>
+                  </button>
+                )}
               </h3>
               <p>
                 {members.length} members ·{" "}

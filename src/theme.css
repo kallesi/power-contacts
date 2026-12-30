@@ -1,20 +1,20 @@
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#211e30, #faf8ff);
-  --secondary: light-dark(#443f56, #ddd9e8);
-  --surface: light-dark(#fff, #19181f);
-  --shade: light-dark(#faf9fd, #15141b);
-  --well: light-dark(#f2f0f8, #292733);
-  --hover: light-dark(#f6f3ff, #302a43);
-  --line: light-dark(#e8e5f0, #34313e);
-  --input: light-dark(#d5d0e2, #504b60);
-  --muted: light-dark(#696378, #b2acbf);
-  --action: light-dark(#6736d9, #bba2ff);
-  --on-action: light-dark(#fff, #1c103c);
-  --link: light-dark(#6231c9, #c4abff);
-  --soft: light-dark(#eee8ff, #382c55);
+  --ink: light-dark(#14202c, #f1f5f9);
+  --secondary: light-dark(#364655, #d4dde5);
+  --surface: light-dark(#fff, #161b21);
+  --shade: light-dark(#f8fafc, #11161c);
+  --well: light-dark(#eef2f6, #242d36);
+  --hover: light-dark(#eff6fc, #243444);
+  --line: light-dark(#e1e7ed, #2c3640);
+  --input: light-dark(#c9d4df, #465563);
+  --muted: light-dark(#586977, #a5b3c0);
+  --action: light-dark(#0963c8, #6db5ff);
+  --on-action: light-dark(#fff, #06192c);
+  --link: light-dark(#075eb6, #83c2ff);
+  --soft: light-dark(#e4f0fe, #193752);
   --black: #0a0a0a;
-  --sunset: linear-gradient(110deg, #8554f6, #dc5aa4 70%, #ff935a);
+  --active-gradient: linear-gradient(110deg, #237fe7, #168fce 70%, #17b2ab);
   --danger: light-dark(#b42b3a, #ff9099);
   color: var(--ink);
   background: var(--surface);
@@ -43,7 +43,7 @@
   height: 32px;
   padding: 6px;
   border-radius: 6px;
-  background: linear-gradient(145deg, #9662fd, #6534d5);
+  background: linear-gradient(145deg, #278ce3, #075cb8);
   color: white;
   margin-right: 3px;
 }
@@ -114,8 +114,8 @@
 .identity .avatar {
   background: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--portrait) 85%, #24122f),
-    color-mix(in srgb, var(--portrait) 68%, #29164d)
+    color-mix(in srgb, var(--portrait) 85%, #0a2132),
+    color-mix(in srgb, var(--portrait) 68%, #102536)
   );
   color: white;
   box-shadow: 0 3px 9px color-mix(in srgb, var(--portrait) 22%, transparent);
@@ -327,7 +327,7 @@ textarea::placeholder {
     border-top: none;
   }
   .app {
-    background: light-dark(#f3f1fa, #0d0c11);
+    background: light-dark(#eff3f7, #0b0f13);
   }
   .thead {
     background: var(--shade);
@@ -419,10 +419,10 @@ textarea::placeholder {
   opacity: 0.5;
 }
 .actions a[href^="tel"] svg {
-  color: light-dark(#6534d5, #c5a5ff);
+  color: var(--link);
 }
 .actions a[href^="mailto"] svg {
-  color: light-dark(#bd3967, #ff94bc);
+  color: light-dark(#086f84, #6ecbd7);
 }
 .actions button svg {
   color: light-dark(#b15b0a, #ffb665);
@@ -731,7 +731,7 @@ textarea::placeholder {
   --accent: light-dark(#007865, #5ed7bb);
 }
 .editor .question:is([data-prompt="personality"], [data-prompt="seeks"]) {
-  --accent: light-dark(#6940bd, #beacff);
+  --accent: var(--link);
 }
 .editor .question h3 svg {
   color: var(--accent);

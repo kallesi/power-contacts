@@ -50,13 +50,13 @@
   grid-row: span 2;
 }
 .stats button {
-  --metric: light-dark(#7052ac, #bca6f5);
+  --metric: var(--link);
 }
 .stats button:nth-child(2) {
   --metric: light-dark(#067764, #68ceb4);
 }
 .stats button:nth-child(3) {
-  --metric: light-dark(#3769a0, #92b9e8);
+  --metric: light-dark(#53667d, #b1c7db);
 }
 .stats button:nth-child(4) {
   --metric: light-dark(#945316, #ebb474);
