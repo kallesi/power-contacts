@@ -44,14 +44,22 @@
   width: 34px;
   height: 34px;
   padding: 8px;
-  background: var(--soft);
-  color: var(--ink);
+  color: var(--metric);
+  background: color-mix(in srgb, var(--metric) 13%, var(--surface));
   border-radius: 8px;
   grid-row: span 2;
 }
-.stats button:nth-child(even) svg {
-  background: #e2f5f2;
-  color: #097771;
+.stats button {
+  --metric: light-dark(#7052ac, #bca6f5);
+}
+.stats button:nth-child(2) {
+  --metric: light-dark(#067764, #68ceb4);
+}
+.stats button:nth-child(3) {
+  --metric: light-dark(#3769a0, #92b9e8);
+}
+.stats button:nth-child(4) {
+  --metric: light-dark(#945316, #ebb474);
 }
 .stats button b {
   font-size: 23px;

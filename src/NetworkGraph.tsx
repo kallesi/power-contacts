@@ -214,10 +214,22 @@ export function NetworkGraph({
     (a, b) => b.members.length - a.members.length,
   );
   const filters = chosen.filter((g) => groups.has(g));
+  const shortcuts = overlaps
+    .filter(
+      ({ a, b }) =>
+        filters.length !== 1 || a === filters[0] || b === filters[0],
+    )
+    .slice(0, 8);
   const selected = people.find((p) => p.id === focus);
   const near = graph.get(focus);
   const pair = filters.length === 2;
-  const visible = filters.length ? filters : names.slice(0, 6);
+  // One intersection at a time keeps multi-circle contacts unique.
+  const overview =
+    !filters.length && !selected && overlaps.length ? overlaps[0] : undefined;
+  const featured = overview ? [overview.a, overview.b] : [];
+  const visible = filters.length
+    ? filters
+    : [...featured, ...names.filter((n) => !featured.includes(n))].slice(0, 6);
   const relevant = people.filter(
     (p) =>
       (!filters.length &&
@@ -230,7 +242,7 @@ export function NetworkGraph({
     ? relevant.filter((p) =>
         filters.every((g) => memberships.get(p.id)!.includes(g)),
       )
-    : [];
+    : (overview?.members ?? []);
   const sharedIds = new Set(shared.map((p) => p.id));
   const canvas = useRef<SVGSVGElement>(null);
   const [fitScale, setFitScale] = useState(1);
@@ -265,7 +277,7 @@ export function NetworkGraph({
       points.set(p.id, {
         x: box.x + ((i % cols) - (count - 1) / 2) * dx,
         y: box.y + (row - (lines - 1) / 2) * dy,
-        width: dx - 14,
+        width: dx - (dx < 45 ? 5 : 14),
         height: Math.min(dy - 10, 46),
       });
     }
@@ -287,36 +299,62 @@ export function NetworkGraph({
   } else if (!visible.length) {
     place(relevant.sort(byDegree), { ...home, width: 620, height: 460 }, 4, 32);
   } else {
-    const overlap = pair && shared.length > 0;
+    const overlap = shared.length > 0;
+    const compact = overlap && visible.length > 2;
+    const topCount = compact ? Math.max(2, visible.length - 3) : 2;
+    const mid = topCount === 3 ? 194 : 320;
+    const lensY = compact ? 125 : 243;
     const cols = visible.length > 4 ? 3 : Math.min(2, visible.length);
     const bands = Math.ceil(visible.length / cols);
-    const radius = overlap ? 192 : Math.min(320 / cols - 12, 240 / bands - 10);
     visible.forEach((name, i) => {
-      const band = Math.floor(i / cols);
-      const across = Math.min(cols, visible.length - band * cols);
-      const x = overlap
-        ? i
-          ? 436
-          : 204
-        : 320 + ((i % cols) - (across - 1) / 2) * (2 * radius + 26);
-      const y = 243 + (band - (bands - 1) / 2) * 236;
+      const inLens = overlap && i < 2;
+      const band = compact ? Number(i >= topCount) : Math.floor(i / cols);
+      const across = compact
+        ? visible.length - topCount
+        : Math.min(cols, visible.length - band * cols);
+      const radius = inLens
+        ? compact
+          ? 110
+          : 192
+        : compact
+          ? across === 3
+            ? 96
+            : 106
+          : Math.min(320 / cols - 12, 240 / bands - 10);
+      const x = inLens
+        ? mid + (i ? 1 : -1) * (compact ? 43 : 116)
+        : compact && !band
+          ? 474
+          : 320 +
+            ((compact ? i - topCount : i % cols) - (across - 1) / 2) *
+              (2 * radius + 24);
+      const y = inLens
+        ? lensY
+        : compact
+          ? band
+            ? 365
+            : 125
+          : 243 + (band - (bands - 1) / 2) * 236;
       const group = groups.get(name)!;
       panels.push({ name, total: group.length, x, y, radius });
       const rows = group
         .filter((p) =>
           pair
             ? !sharedIds.has(p.id)
-            : visible.find((g) => memberships.get(p.id)!.includes(g)) === name,
+            : !sharedIds.has(p.id) &&
+              visible.find((g) => memberships.get(p.id)!.includes(g)) === name,
         )
         .sort(byDegree);
       if (!rows.length) return;
-      if (overlap) {
+      if (inLens) {
         // Keep the exclusive tiles clear of the other group's nearest edge.
         place(
           rows,
-          { x: i ? 495 : 145, y, width: 194, height: 230 },
-          rows.length > 6 ? 2 : 1,
-          12,
+          compact
+            ? { x: mid + (i ? 104 : -104), y, width: 73, height: 116 }
+            : { x: i ? 495 : 145, y, width: 194, height: 230 },
+          compact ? (rows.length > 4 ? 2 : 1) : rows.length > 6 ? 2 : 1,
+          compact ? 8 : 12,
         );
         return;
       }
@@ -357,9 +395,11 @@ export function NetworkGraph({
       // At the top and bottom of this box both disks still cover its full width.
       place(
         shared,
-        { x: 320, y: 243, width: 126, height: 176 },
-        shared.length > 5 ? 2 : 1,
-        10,
+        compact
+          ? { x: mid, y: lensY, width: 116, height: 100 }
+          : { x: 320, y: 243, width: 126, height: 176 },
+        shared.length > (compact ? 2 : 5) ? 2 : 1,
+        compact ? 4 : 10,
       );
     }
   }
@@ -486,6 +526,27 @@ export function NetworkGraph({
             </button>
           </div>
         </div>
+        {!selected && shortcuts.length > 0 && (
+          <div className="pairStrip" aria-label="Compare circles">
+            <Layers />
+            {shortcuts.map(({ a, b, members }) => {
+              const active = pair && filters.includes(a) && filters.includes(b);
+              return (
+                <button
+                  key={JSON.stringify([a, b])}
+                  aria-pressed={active}
+                  onClick={() => choose(active ? [] : [a, b])}
+                >
+                  <span className="lensIcon">
+                    <i style={{ background: circleColor(a) }} />
+                    <i style={{ background: circleColor(b) }} />
+                  </span>
+                  {a} ∩ {b} <b>{members.length}</b>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {!nodes.length && (
           <p>
             Add people to circles or record connections to build your graph.
@@ -527,7 +588,24 @@ export function NetworkGraph({
               });
             }}
           >
-            {panels.map((c) => {
+            {edges.map(([a, b]) => (
+              <line
+                key={a + ":" + b}
+                className="networkEdge"
+                x1={points.get(a)!.x}
+                y1={points.get(a)!.y}
+                x2={points.get(b)!.x}
+                y2={points.get(b)!.y}
+              />
+            ))}
+            {panels.map((c, index) => {
+              const tight = overview && panels.length > 2 && index < 2;
+              const titleWidth = tight
+                ? 143
+                : Math.min(
+                    2 * c.radius - 16,
+                    panels.length === 2 && shared.length ? 220 : 320,
+                  );
               const color = circleColor(c.name);
               const title = c.name + " · " + c.total;
               const font = Math.min(21, Math.max(14, 15 / scale));
@@ -548,14 +626,15 @@ export function NetworkGraph({
                     strokeOpacity=".58"
                     strokeWidth="1.5"
                   />
-                  <text x={c.x} y={c.y - c.radius + 6} fontSize={font}>
-                    {title.length * font * 0.59 > 2 * c.radius - 16
+                  <text
+                    x={c.x + (tight ? (index ? 37 : -37) : 0)}
+                    y={c.y - c.radius + 6}
+                    fontSize={font}
+                  >
+                    {title.length * font * 0.59 > titleWidth
                       ? c.name.slice(
                           0,
-                          Math.max(
-                            4,
-                            Math.floor((2 * c.radius - 16) / font / 0.59) - 6,
-                          ),
+                          Math.max(4, Math.floor(titleWidth / font / 0.59) - 6),
                         ) +
                         "… · " +
                         c.total
@@ -564,39 +643,10 @@ export function NetworkGraph({
                 </g>
               );
             })}
-            {!selected &&
-              !pair &&
-              nodes.map((p) =>
-                panels
-                  .filter((c) => memberships.get(p.id)!.includes(c.name))
-                  .slice(1)
-                  .map((c) => (
-                    <line
-                      key={p.id + ":" + c.name}
-                      x1={points.get(p.id)!.x}
-                      y1={points.get(p.id)!.y}
-                      x2={c.x}
-                      y2={c.y - c.radius + 17}
-                      stroke={circleColor(c.name)}
-                      strokeWidth="2"
-                      strokeDasharray="4 5"
-                    />
-                  )),
-              )}
-            {edges.map(([a, b]) => (
-              <line
-                key={a + ":" + b}
-                className="networkEdge"
-                x1={points.get(a)!.x}
-                y1={points.get(a)!.y}
-                x2={points.get(b)!.x}
-                y2={points.get(b)!.y}
-              />
-            ))}
             {nodes.map((p) => {
               const pos = points.get(p.id)!,
                 colors = memberships.get(p.id)!.map(circleColor),
-                expanded = pos.width * scale >= 78 && pos.height * scale >= 20,
+                expanded = pos.width * scale >= 72 && pos.height * scale >= 20,
                 width = expanded
                   ? Math.min(pos.width, 168 / scale)
                   : Math.min(pos.width, 72),
@@ -660,16 +710,23 @@ export function NetworkGraph({
           )}
           <span>━━ Recorded connection</span>
           <span>▌ Circle membership</span>
-          {!selected && !pair && <span>┄ Other circle</span>}
         </div>
         <p>
           {selected
             ? selected.name + " · " + near?.size + " direct connections"
             : pair
               ? shared.length + " in both circles"
-              : !names.length
-                ? "Search for anyone to explore their connections."
-                : "Select two circles to compare their members."}{" "}
+              : overview
+                ? overview.a +
+                  " and " +
+                  overview.b +
+                  " share " +
+                  shared.length +
+                  (shared.length === 1 ? " person." : " people.") +
+                  " Select a pair to compare."
+                : !names.length
+                  ? "Search for anyone to explore their connections."
+                  : "Select two circles to compare their members."}{" "}
           {count > nodes.length &&
             "Showing " +
               nodes.length +

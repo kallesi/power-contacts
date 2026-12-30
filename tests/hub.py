@@ -56,6 +56,22 @@ with sync_playwright() as pw:
     assert not card.get_by_text('Plan a follow-up').count()
     section('Graph')
     assert p.locator('.networkEdge').count()>0
+    assert not p.locator('.networkCanvas line[stroke-dasharray]').count()
+    assert p.locator('.pairStrip button').count()
+    assert p.locator('.graphNode').evaluate_all('''nodes => {
+        const labels = nodes.map(node => node.getAttribute("aria-label"));
+        const shared = nodes.find(node => node.getAttribute("aria-label")==="Explore Amelia Chen")
+        const tile = shared.querySelector("rect").getBoundingClientRect()
+        return new Set(labels).size === labels.length &&
+            [...document.querySelectorAll(".groupBox circle")].filter(circle => {
+                const b = circle.getBoundingClientRect()
+                return Math.hypot(tile.x+tile.width/2-b.x-b.width/2,
+                    tile.y+tile.height/2-b.y-b.height/2) < b.width/2
+            }).length === 2
+    }''')
+    p.locator('.pairStrip button').first.tap()
+    assert p.locator('.mapRoster button').count()==2
+    p.locator('.pairStrip button').first.tap()
     name = p.get_by_role('button',name='Explore Amelia Chen').locator('text')
     assert name.text_content()=="AC"
     p.get_by_title('Zoom in').tap()

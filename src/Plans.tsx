@@ -2,6 +2,11 @@ import { Picker } from "./Picker";
 import { useState } from "react";
 import {
   CalendarPlus,
+  CalendarCheck,
+  LockKeyhole,
+  History,
+  X,
+  ArrowUpRight,
   Check,
   HandHeart,
   Utensils,
@@ -55,6 +60,37 @@ export function Plans({
     .map((id) => byId.get(id)!);
   const groups = Array.from(new Set(people.flatMap(circles))).sort();
   const represented = new Set(guests.flatMap(circles));
+  const matches = people
+    .filter(
+      (p) =>
+        !guestIds.includes(p.id) &&
+        (!circle || circles(p).includes(circle)) &&
+        [p.name, p.company]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+    )
+    .slice(0, 30);
+  const timeline = meal
+    ? [
+        [
+          "Gather guests",
+          guests.map((g) => g.name).join(", ") ||
+            "Choose people from different circles",
+        ],
+        [type, idea.trim() || "Choose a conversation theme"],
+        ["Log the meeting", "Add one interaction for each guest"],
+      ]
+    : [
+        ["Offer help", offer.trim() || "Pick something useful to share"],
+        [
+          "Ask permission",
+          idea.trim()
+            ? "Ask about meeting " + idea.trim()
+            : "Decide who you’d like to meet",
+        ],
+        ["Follow up", "Thank them and share the outcome"],
+      ];
   const plans = all
     .filter((p) => p.kind === "networkPlan" && !!p.closed === history)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -161,12 +197,22 @@ export function Plans({
     }
   }
   return (
-    <div className="plans">
+    <div className="plans" data-kind={meal ? "meal" : "referral"}>
       <header>
         <h1>
           <CalendarPlus />
           Relationship plans
         </h1>
+        <button
+          className="outline planJump"
+          onClick={() =>
+            document
+              .getElementById("savedPlans")
+              ?.scrollIntoView({ block: "start" })
+          }
+        >
+          <CalendarCheck /> {history ? "History" : "Active"} · {plans.length}
+        </button>
       </header>
       <div className="planLayout">
         <section className="tile planForm">
@@ -180,12 +226,22 @@ export function Plans({
               Shared meal
             </button>
           </div>
-          <h3>{meal ? "Bring circles together" : "Give before you ask"}</h3>
-          <p>
-            {meal
-              ? "Pick guests from different circles and give them a reason to meet."
-              : "Start with something useful. Ask for a specific introduction only when the time feels right."}
-          </p>
+          <div className="planCaption">
+            <b>
+              {meal
+                ? "Who’s coming?"
+                : guests.length
+                  ? "Your contact"
+                  : "Who can you help?"}
+            </b>
+            <small>
+              {meal
+                ? "Pick guests from different circles."
+                : guests.length
+                  ? "Remove the selection to change contacts."
+                  : "Pick a contact to start a referral."}
+            </small>
+          </div>
           {!people.length ? (
             <button className="primary" onClick={add}>
               New contact
@@ -206,21 +262,23 @@ export function Plans({
                   ))}
                 </div>
               )}
-              <div className="guestFilter">
-                <input
-                  aria-label="Find people"
-                  placeholder="Find people"
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
-                <Picker
-                  label="Filter by circle"
-                  value={circle}
-                  onChange={filter}
-                  options={[{ value: "", label: "All circles" }, ...groups]}
-                  search
-                />
-              </div>
+              {(meal || !guests.length) && (
+                <div className="guestFilter">
+                  <input
+                    aria-label="Find people"
+                    placeholder="Find people"
+                    value={query}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                  <Picker
+                    label="Filter by circle"
+                    value={circle}
+                    onChange={filter}
+                    options={[{ value: "", label: "All circles" }, ...groups]}
+                    search
+                  />
+                </div>
+              )}
               {meal && (
                 <div className="circleControls">
                   <button
@@ -245,23 +303,15 @@ export function Plans({
                     aria-pressed="true"
                     onClick={() => choose(guestIds.filter((id) => id !== g.id))}
                   >
-                    <Check />
                     {g.name}
+                    <X />
                   </button>
                 ))}
               </div>
-              <div className="guestResults">
-                {people
-                  .filter(
-                    (p) =>
-                      !guestIds.includes(p.id) &&
-                      (!circle || circles(p).includes(circle)) &&
-                      (p.name + " " + (p.company || ""))
-                        .toLowerCase()
-                        .includes(query.toLowerCase()),
-                  )
-                  .slice(0, 30)
-                  .map((p) => (
+              {(meal || !guests.length) && (
+                <div className="guestResults">
+                  {!matches.length && <p>No other contacts match.</p>}
+                  {matches.map((p) => (
                     <button
                       key={p.id}
                       onClick={() => {
@@ -269,24 +319,51 @@ export function Plans({
                         search("");
                       }}
                     >
-                      <Plus />
+                      <span className="avatar">
+                        {p.name
+                          .trim()
+                          .split(/\s+/)
+                          .slice(0, 2)
+                          .map((part) => part[0])
+                          .join("")
+                          .toUpperCase()}
+                      </span>
                       <span>
                         {p.name}
                         <small>{circles(p).join(" · ") || p.company}</small>
                       </span>
+                      <Plus />
                     </button>
                   ))}
-              </div>
+                </div>
+              )}
               {!meal && (
                 <label>
                   How can you help them?
                   <input
                     value={offer}
                     onChange={(e) => give(e.target.value)}
-                    placeholder="Share a useful research report"
+                    placeholder="Share a research report"
                   />
                 </label>
               )}
+              <div className="planSuggestions">
+                {(meal
+                  ? ["Local projects", "Career changes", "Shared interests"]
+                  : [
+                      "Share a resource",
+                      "Make an introduction",
+                      "Review their work",
+                    ]
+                ).map((text) => (
+                  <button
+                    key={text}
+                    onClick={() => (meal ? describe(text) : give(text))}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
               <label>
                 {meal ? "Conversation theme" : "Who would you like to meet?"}
                 <input
@@ -294,8 +371,8 @@ export function Plans({
                   onChange={(e) => describe(e.target.value)}
                   placeholder={
                     meal
-                      ? "Building a local design community"
-                      : "A founder hiring their first designer"
+                      ? "Local design community"
+                      : "A founder hiring designers"
                   }
                 />
               </label>
@@ -307,7 +384,17 @@ export function Plans({
                   onChange={(e) => schedule(e.target.value)}
                 />
               </label>
-              <small>Private plan. No invitations or messages are sent. </small>
+              <div className="planDates">
+                {[0, 1, 7].map((days, i) => (
+                  <button
+                    key={days}
+                    aria-pressed={day === date(days)}
+                    onClick={() => schedule(date(days))}
+                  >
+                    {["Today", "Tomorrow", "In a week"][i]}
+                  </button>
+                ))}
+              </div>
               <button
                 className="primary"
                 disabled={
@@ -325,81 +412,123 @@ export function Plans({
             </>
           )}
         </section>
-        <section className="tile">
-          <h3>
-            {history ? "History" : "Active plans"} · {plans.length}
-            <button className="link" onClick={() => show(!history)}>
-              {history ? "Show active" : "Show history"}
-            </button>
-          </h3>
-          {!plans.length && (
-            <p>
-              {history
-                ? "Completed and cancelled plans appear here."
-                : "Create a referral or shared meal to get started."}
-            </p>
-          )}
-          {plans.map((plan) => {
-            const referral = plan.planType === "Referral",
-              step = Number(plan.stage);
-            return (
-              <div className="planItem" key={plan.id}>
-                <small>
-                  {plan.planType} · {format(plan.date)} {plan.outcome}
-                </small>
-                <b>{plan.topic}</b>
-                {referral && <p>Offer · {plan.help}</p>}
-                <div className="picks">
-                  {plan.guests.split("|").map(
-                    (id) =>
-                      byId.has(id) && (
-                        <button key={id} onClick={() => visit(id)}>
-                          {byId.get(id)?.name}
+        <div className="planSide">
+          <section className="tile planPreview">
+            <h3>
+              {meal ? <Utensils /> : <HandHeart />}
+              {meal ? type : "Referral"} with{" "}
+              {guests.length
+                ? guests[0].name +
+                  (guests.length > 1 ? " +" + (guests.length - 1) : "")
+                : meal
+                  ? "your guests"
+                  : "a contact"}
+            </h3>
+            <small>{day ? format(day) : "Select a date"} · Draft</small>
+            <ol>
+              {timeline.map(([step, detail], i) => (
+                <li key={step}>
+                  <span>
+                    {i === 2 ? (
+                      <Check />
+                    ) : i === 1 ? (
+                      <ArrowUpRight />
+                    ) : (
+                      <Users />
+                    )}
+                  </span>
+                  <div>
+                    <b>{step}</b>
+                    <p>{detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <small>
+              <LockKeyhole /> Private plan · No messages sent
+            </small>
+          </section>
+          <section className="tile planList" id="savedPlans">
+            <h3>
+              {history ? "History" : "Active plans"} · {plans.length}
+              <button className="link" onClick={() => show(!history)}>
+                <History />
+                {history ? "Show active" : "Show history"}
+              </button>
+            </h3>
+            {!plans.length && (
+              <p className="planEmpty">
+                <CalendarCheck />
+                {history
+                  ? "Completed and cancelled plans appear here."
+                  : "Saved plans and their next steps will appear here."}
+              </p>
+            )}
+            {plans.map((plan) => {
+              const referral = plan.planType === "Referral",
+                step = Number(plan.stage);
+              return (
+                <div className="planItem" key={plan.id}>
+                  <small>
+                    {plan.planType} · {format(plan.date)} {plan.outcome}
+                  </small>
+                  <b>{plan.topic}</b>
+                  {referral && <p>Offer · {plan.help}</p>}
+                  <div className="picks">
+                    {plan.guests.split("|").map(
+                      (id) =>
+                        byId.has(id) && (
+                          <button key={id} onClick={() => visit(id)}>
+                            {byId.get(id)?.name}
+                          </button>
+                        ),
+                    )}
+                  </div>
+                  {!history && (
+                    <>
+                      {referral && (
+                        <div className="steps">
+                          {stages.map((s, i) => (
+                            <span
+                              key={s}
+                              className={i === step ? "current" : ""}
+                            >
+                              {i < step && <Check />}
+                              {s}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="circleControls">
+                        <button
+                          className="primary"
+                          disabled={busy || (!referral && plan.date > date())}
+                          onClick={() => advance(plan)}
+                        >
+                          {referral
+                            ? ["Help offered", "Request made", "Thanked them"][
+                                step
+                              ]
+                            : "Log meal"}
                         </button>
-                      ),
+                        <button className="outline" onClick={() => copy(plan)}>
+                          <Copy />
+                          Copy draft
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() => advance(plan, true)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </>
                   )}
                 </div>
-                {!history && (
-                  <>
-                    {referral && (
-                      <div className="steps">
-                        {stages.map((s, i) => (
-                          <span key={s} className={i === step ? "current" : ""}>
-                            {i < step && <Check />}
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <div className="circleControls">
-                      <button
-                        className="primary"
-                        disabled={busy || (!referral && plan.date > date())}
-                        onClick={() => advance(plan)}
-                      >
-                        {referral
-                          ? ["Help offered", "Request made", "Thanked them"][
-                              step
-                            ]
-                          : "Log meal"}
-                      </button>
-                      <button className="outline" onClick={() => copy(plan)}>
-                        <Copy />
-                        Copy draft
-                      </button>
-                      <button
-                        disabled={busy}
-                        onClick={() => advance(plan, true)}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </section>
+              );
+            })}
+          </section>
+        </div>
       </div>
     </div>
   );

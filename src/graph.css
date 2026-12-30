@@ -473,3 +473,41 @@
     padding: 10px;
   }
 }
+.pairStrip,
+.lensIcon {
+  display: flex;
+  align-items: center;
+}
+.pairStrip {
+  gap: 7px;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 0 0 9px;
+  color: var(--muted);
+}
+.pairStrip button {
+  flex: none;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  color: var(--secondary);
+  border-radius: 8px;
+}
+.pairStrip button[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--well);
+}
+.pairStrip b {
+  background: var(--well);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.lensIcon i {
+  margin: 0;
+  width: 13px;
+  height: 13px;
+  opacity: 0.85;
+}
+.lensIcon i + i {
+  margin-left: -5px;
+}
