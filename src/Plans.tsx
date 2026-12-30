@@ -1,3 +1,4 @@
+import { Avatar } from "./Avatar";
 import { Picker } from "./Picker";
 import { useState } from "react";
 import {
@@ -319,15 +320,7 @@ export function Plans({
                         search("");
                       }}
                     >
-                      <span className="avatar">
-                        {p.name
-                          .trim()
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((part) => part[0])
-                          .join("")
-                          .toUpperCase()}
-                      </span>
+                      <Avatar r={p} />
                       <span>
                         {p.name}
                         <small>{circles(p).join(" · ") || p.company}</small>

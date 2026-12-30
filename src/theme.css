@@ -1,19 +1,20 @@
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#121212, #fafafa);
-  --secondary: light-dark(#404040, #d4d4d4);
-  --surface: light-dark(#fff, #141414);
-  --shade: light-dark(#fafafa, #101010);
-  --well: light-dark(#f3f3f3, #242424);
-  --hover: light-dark(#f5f5f5, #262626);
-  --line: light-dark(#e6e6e6, #303030);
-  --input: light-dark(#d5d5d5, #454545);
-  --muted: light-dark(#666, #aaa);
-  --action: light-dark(#0a0a0a, #fafafa);
-  --on-action: light-dark(#fff, #0a0a0a);
-  --link: var(--ink);
-  --soft: light-dark(#ededed, #303030);
+  --ink: light-dark(#211e30, #faf8ff);
+  --secondary: light-dark(#443f56, #ddd9e8);
+  --surface: light-dark(#fff, #19181f);
+  --shade: light-dark(#faf9fd, #15141b);
+  --well: light-dark(#f2f0f8, #292733);
+  --hover: light-dark(#f6f3ff, #302a43);
+  --line: light-dark(#e8e5f0, #34313e);
+  --input: light-dark(#d5d0e2, #504b60);
+  --muted: light-dark(#696378, #b2acbf);
+  --action: light-dark(#6736d9, #bba2ff);
+  --on-action: light-dark(#fff, #1c103c);
+  --link: light-dark(#6231c9, #c4abff);
+  --soft: light-dark(#eee8ff, #382c55);
   --black: #0a0a0a;
+  --sunset: linear-gradient(110deg, #8554f6, #dc5aa4 70%, #ff935a);
   --danger: light-dark(#b42b3a, #ff9099);
   color: var(--ink);
   background: var(--surface);
@@ -42,8 +43,8 @@
   height: 32px;
   padding: 6px;
   border-radius: 6px;
-  background: var(--action);
-  color: var(--on-action);
+  background: linear-gradient(145deg, #9662fd, #6534d5);
+  color: white;
   margin-right: 3px;
 }
 .directory > header .outline,
@@ -96,12 +97,28 @@
   background: var(--tint);
 }
 .person em,
-.avatar,
-.personLink span {
-  color: var(--secondary);
-  background: var(--well);
-  box-shadow: inset 0 0 0 1px var(--line);
+.profile .summary .chips button[style] {
+  background: color-mix(in srgb, var(--tint) 15%, var(--surface));
+  color: color-mix(in srgb, var(--tint) 52%, var(--ink));
   font-weight: 580;
+}
+.avatar {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--portrait) 15%, var(--surface)),
+    color-mix(in srgb, var(--portrait) 33%, var(--surface))
+  );
+  color: color-mix(in srgb, var(--portrait) 49%, var(--ink));
+  font-weight: 650;
+}
+.identity .avatar {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--portrait) 85%, #24122f),
+    color-mix(in srgb, var(--portrait) 68%, #29164d)
+  );
+  color: white;
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--portrait) 22%, transparent);
 }
 input::placeholder,
 textarea::placeholder {
@@ -310,7 +327,7 @@ textarea::placeholder {
     border-top: none;
   }
   .app {
-    background: light-dark(#f6f6f6, #090909);
+    background: light-dark(#f3f1fa, #0d0c11);
   }
   .thead {
     background: var(--shade);
@@ -400,6 +417,15 @@ textarea::placeholder {
 }
 .nameEditor button:disabled {
   opacity: 0.5;
+}
+.actions a[href^="tel"] svg {
+  color: light-dark(#6534d5, #c5a5ff);
+}
+.actions a[href^="mailto"] svg {
+  color: light-dark(#bd3967, #ff94bc);
+}
+.actions button svg {
+  color: light-dark(#b15b0a, #ffb665);
 }
 .actions .whatsapp svg {
   color: light-dark(#087f49, #59dc96);

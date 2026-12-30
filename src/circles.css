@@ -494,7 +494,6 @@
 .plans .guestResults button:last-child {
   border: 0;
 }
-.guestResults .avatar,
 .plans .guestList button[aria-pressed="true"] {
   color: var(--tone);
   background: var(--wash);

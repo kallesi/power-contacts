@@ -19,7 +19,7 @@
   position: absolute;
   inset: auto 8px 0;
   height: 2px;
-  background: var(--ink);
+  background: var(--sunset);
   transform: scaleX(0);
   visibility: hidden;
   border-radius: 4px 4px 0 0;
@@ -30,7 +30,7 @@
   visibility: visible;
 }
 .hubNav button[aria-pressed="true"] {
-  color: var(--ink);
+  color: var(--link);
   font-weight: 600;
 }
 .hub .tile {
@@ -55,7 +55,7 @@
   display: flex;
   gap: 20px;
   align-items: center;
-  background: linear-gradient(112deg, #0a0a0a, #262626);
+  background: linear-gradient(112deg, #21183c, #57329d 65%, #963d77);
   color: white;
   border: 0;
 }
@@ -99,7 +99,7 @@
 .meter b {
   display: grid;
   place-items: center;
-  background: #171717;
+  background: #312051;
   width: 86%;
   height: 86%;
   border-radius: 50%;
@@ -304,21 +304,23 @@
   background: linear-gradient(
     115deg,
     var(--surface) 52%,
-    color-mix(in srgb, var(--soft) 42%, var(--surface))
+    color-mix(in srgb, var(--metric) 13%, var(--surface))
   );
 }
 .app .stats button.chosen {
-  border-color: var(--ink);
+  border-color: var(--metric);
 }
 .app .chart i {
-  background: var(--ink);
+  background: linear-gradient(#ae79fc, #7042dd);
   border-radius: 5px 5px 1px 1px;
 }
 .app .chart button:hover i {
-  background: var(--muted);
+  background: linear-gradient(#ff9968, #da508d);
 }
 .top {
-  background: var(--black);
+  background:
+    radial-gradient(ellipse 42% 230% at 73% 160%, #532755, transparent),
+    linear-gradient(115deg, #100f17, #251a3c 60%, #151220);
 }
 .app :focus-visible {
   outline: 2px solid var(--ink);

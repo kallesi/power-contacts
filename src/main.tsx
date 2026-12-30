@@ -1,3 +1,4 @@
+import { Avatar } from "./Avatar";
 import { useMobileBack, isMobile } from "./mobileBack";
 import { ReminderFields, ReminderRow, useToday } from "./Reminders";
 import { Warmth, heat, levels } from "./Warmth";
@@ -136,18 +137,6 @@ const format = (s: string) =>
     day: "numeric",
     year: "numeric",
   });
-function Avatar({ r }: { r: Row }) {
-  return (
-    <div className="avatar">
-      {r.name
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((s) => s[0])
-        .slice(0, 2)
-        .join("")}
-    </div>
-  );
-}
 function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
   const [trusted, setTrusted] = useState(!!restored);
   const [demo, setDemo] = useState(!stored),
@@ -1281,8 +1270,14 @@ function App({ stored, restored }: { stored?: Packet; restored?: DB }) {
                     </button>
                   )}
                   {circles(r).map((c) => (
-                    <button key={c} onClick={() => view("● " + c)}>
-                      <i style={{ background: circleColor(c) }} />
+                    <button
+                      key={c}
+                      style={
+                        { "--tint": circleColor(c) } as React.CSSProperties
+                      }
+                      onClick={() => view("● " + c)}
+                    >
+                      <i style={{ background: "var(--tint)" }} />
                       {c}
                     </button>
                   ))}

@@ -3,6 +3,17 @@
   container: record / inline-size;
 }
 .profile .identity {
+  background:
+    linear-gradient(
+      158deg,
+      color-mix(in srgb, var(--action) 10%, var(--surface)),
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse 60% 100% at top right,
+      color-mix(in srgb, #f67fa8 14%, transparent),
+      transparent
+    );
   padding: 16px var(--inset) 10px;
   gap: 14px 12px;
 }
@@ -39,7 +50,7 @@
   inset: auto 2px 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: currentColor;
+  background: var(--sunset);
 }
 .profile .cards h3,
 .profile .cards section {

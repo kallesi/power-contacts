@@ -296,7 +296,7 @@
 }
 .grid [aria-pressed="true"] {
   background: var(--soft);
-  box-shadow: inset 0 0 0 2px var(--ink);
+  box-shadow: inset 0 0 0 2px var(--action);
 }
 .grid .today strong {
   border-radius: 50%;

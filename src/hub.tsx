@@ -1,3 +1,4 @@
+import { Avatar } from "./Avatar";
 import { NetworkGraph } from "./NetworkGraph";
 import { Layers, Network, X } from "lucide-react";
 import { Picker, contacts } from "./Picker";
@@ -50,18 +51,10 @@ const sections = [
 ] as const;
 const fmt = (s: string) =>
   localDay(s).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-function initials(p: Row) {
-  return p.name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((x) => x[0])
-    .join("");
-}
 function Person({ p, visit }: { p: Row; visit: Props["visit"] }) {
   return (
     <button className="personLink" onClick={() => visit(p.id)}>
-      <span>{initials(p)}</span>
+      <Avatar r={p} />
       <div>
         <b>{p.name}</b>
         <small>{[p.role, p.company].filter(Boolean).join(" · ")}</small>
