@@ -1,19 +1,19 @@
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#142b46, #e7eef9);
-  --secondary: light-dark(#344c67, #c3d1e4);
-  --surface: light-dark(#fff, #162331);
-  --shade: light-dark(#f3f6fa, #101b28);
-  --well: light-dark(#edf2f7, #243649);
-  --hover: light-dark(#eaf1f9, #273c53);
-  --line: light-dark(#dce3eb, #2d4155);
-  --input: light-dark(#c2cede, #435d76);
-  --muted: light-dark(#586f88, #a2b7ce);
-  --action: light-dark(#0867bd, #156dc6);
-  --blue: light-dark(#075fae, #77bbff);
-  --link: light-dark(#075fae, #88c5ff);
-  --soft: light-dark(#e5f2ff, #173959);
-  --navy: light-dark(#0d2f54, #091622);
+  --ink: light-dark(#121212, #fafafa);
+  --secondary: light-dark(#404040, #d4d4d4);
+  --surface: light-dark(#fff, #141414);
+  --shade: light-dark(#fafafa, #101010);
+  --well: light-dark(#f3f3f3, #242424);
+  --hover: light-dark(#f5f5f5, #262626);
+  --line: light-dark(#e6e6e6, #303030);
+  --input: light-dark(#d5d5d5, #454545);
+  --muted: light-dark(#666, #aaa);
+  --action: light-dark(#0a0a0a, #fafafa);
+  --on-action: light-dark(#fff, #0a0a0a);
+  --link: var(--ink);
+  --soft: light-dark(#ededed, #303030);
+  --black: #0a0a0a;
   --danger: light-dark(#b42b3a, #ff9099);
   color: var(--ink);
   background: var(--surface);
@@ -42,8 +42,8 @@
   height: 32px;
   padding: 6px;
   border-radius: 6px;
-  background: #6555af;
-  color: white;
+  background: var(--action);
+  color: var(--on-action);
   margin-right: 3px;
 }
 .directory > header .outline,
@@ -66,13 +66,7 @@
   align-items: center;
   gap: 8px;
 }
-.cover strong:before {
-  content: "";
-  background: #7760c3;
-  width: 4px;
-  height: 16px;
-  border-radius: 3px;
-}
+
 .actions {
   gap: 0;
 }
@@ -91,10 +85,23 @@
 .actions > *:only-child {
   border-radius: 5px;
 }
+.person em::before {
+  content: "";
+  display: inline-block;
+  vertical-align: 1px;
+  margin-right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tint);
+}
 .person em,
-.avatar {
-  color: light-dark(var(--tint), color-mix(in srgb, var(--tint), white 58%));
-  background: color-mix(in srgb, var(--tint) 14%, var(--surface));
+.avatar,
+.personLink span {
+  color: var(--secondary);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 580;
 }
 input::placeholder,
 textarea::placeholder {
@@ -103,7 +110,6 @@ textarea::placeholder {
 .workspace {
   --teal: light-dark(#087f84, #3bc3bb);
 }
-.stats button:nth-child(even) svg,
 .conversation {
   color: light-dark(#08776b, #72ded3);
   background: light-dark(#def4f0, #12403f);
@@ -124,7 +130,7 @@ textarea::placeholder {
   color: var(--muted);
 }
 .chart i {
-  background: light-dark(#2377c9, #57a6ed);
+  background: var(--ink);
 }
 .profileForm {
   width: min(540px, 96vw);
@@ -145,7 +151,7 @@ textarea::placeholder {
   padding: 10px 0;
 }
 .profileForm .primary {
-  color: white;
+  color: var(--on-action);
 }
 
 .editor {
@@ -172,9 +178,9 @@ textarea::placeholder {
 }
 .segments button[aria-pressed="true"] {
   background: var(--surface);
-  color: var(--blue);
+  color: var(--ink);
   font-weight: 600;
-  box-shadow: 0 1px 4px #0e223525;
+  box-shadow: 0 1px 4px #00000025;
 }
 .questions {
   flex: 1;
@@ -203,7 +209,7 @@ textarea::placeholder {
 }
 .question h3 svg,
 .answer small svg {
-  color: var(--blue);
+  color: var(--ink);
 }
 .question .link {
   font-size: 12px;
@@ -229,8 +235,8 @@ textarea::placeholder {
 }
 .picks button[aria-pressed="true"],
 .answer span {
-  color: var(--blue);
-  border-color: var(--blue);
+  color: var(--ink);
+  border-color: var(--ink);
   background: var(--soft);
 }
 .picks svg {
@@ -304,10 +310,10 @@ textarea::placeholder {
     border-top: none;
   }
   .app {
-    background: light-dark(#e7eef6, #0b1520);
+    background: light-dark(#f6f6f6, #090909);
   }
   .thead {
-    background: var(--well);
+    background: var(--shade);
   }
   .cover button.desk {
     font-size: 12px;
@@ -315,9 +321,6 @@ textarea::placeholder {
 }
 @media (max-width: 740px),
   (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
-  .cover strong:before {
-    display: none;
-  }
   .profileForm {
     width: 100%;
     padding: 0 14px;
@@ -372,7 +375,7 @@ textarea::placeholder {
   color: var(--muted);
 }
 .nameButton:hover svg {
-  color: var(--blue);
+  color: var(--ink);
 }
 .nameEditor {
   display: flex;
@@ -386,7 +389,7 @@ textarea::placeholder {
   font-weight: 600;
   letter-spacing: -0.3px;
   background: var(--surface);
-  border: 1px solid var(--blue);
+  border: 1px solid var(--ink);
   border-radius: 5px;
   padding: 7px;
 }
@@ -461,7 +464,8 @@ textarea::placeholder {
   font-size: 12px;
 }
 .info .detailValue {
-  padding: 0;
+  padding: 2px 6px;
+  margin-inline: -6px;
   width: 100%;
   justify-content: flex-start;
   min-height: 26px;
@@ -477,7 +481,7 @@ textarea::placeholder {
   padding-block: 4px;
 }
 .info .nameEditor .primary {
-  color: white;
+  color: var(--on-action);
 }
 .verificationHelp {
   border: 1px solid var(--line);
@@ -487,7 +491,7 @@ textarea::placeholder {
 .verificationHelp summary {
   cursor: pointer;
   font-weight: 600;
-  color: var(--blue);
+  color: var(--ink);
 }
 .verificationHelp p {
   margin: 9px 0 0;
@@ -545,7 +549,7 @@ textarea::placeholder {
   font-size: 15px;
 }
 .connectionTitle svg {
-  color: var(--blue);
+  color: var(--ink);
   width: 19px;
   height: 19px;
 }
@@ -682,7 +686,7 @@ textarea::placeholder {
   color: var(--ink);
 }
 .editor .question {
-  --accent: var(--blue);
+  --accent: var(--ink);
 }
 .editor
   .question:is(
@@ -788,7 +792,7 @@ textarea::placeholder {
 }
 .editor .cadencePicker button[aria-pressed="true"] {
   background: var(--action);
-  color: white;
+  color: var(--on-action);
   border-color: transparent;
 }
 .editor .cadencePicker button[aria-pressed="true"] b {
@@ -830,7 +834,7 @@ textarea::placeholder {
   border-radius: 8px;
   border: 1px solid #ffffff30;
   background: #ffffff0b;
-  color: #f2f7ff;
+  color: #fafafa;
   font-weight: 500;
 }
 .googleTrigger svg:last-child {
@@ -858,7 +862,7 @@ textarea::placeholder {
 .syncSummary > button {
   border-top: 1px solid var(--line);
   border-radius: 0;
-  color: var(--blue);
+  color: var(--ink);
 }
 .syncSummary b {
   margin-left: auto;
@@ -872,7 +876,7 @@ textarea::placeholder {
   .accountShade {
     place-items: start end;
     padding: 50px 60px 0 0;
-    background: #071e321a;
+    background: #0000001a;
   }
   .accountShade .preferences {
     width: 345px;
@@ -893,10 +897,10 @@ textarea::placeholder {
   background: var(--surface);
   color: var(--ink);
   padding: 20px;
-  box-shadow: 0 12px 50px #06183245;
+  box-shadow: 0 12px 50px #00000045;
 }
 .deleteBox::backdrop {
-  background: #06183288;
+  background: #00000088;
 }
 .deleteBox p {
   line-height: 1.55;

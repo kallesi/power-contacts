@@ -8,6 +8,7 @@
     "test": "node --experimental-strip-types --test tests/*.ts"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^6.0.1",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",

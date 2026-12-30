@@ -17,18 +17,20 @@
 .hubNav button:after {
   content: "";
   position: absolute;
-  inset: auto 0 0;
-  height: 3px;
-  background: var(--blue);
+  inset: auto 8px 0;
+  height: 2px;
+  background: var(--ink);
   transform: scaleX(0);
+  visibility: hidden;
   border-radius: 4px 4px 0 0;
   transition: transform 0.22s;
 }
 .hubNav button[aria-pressed="true"]:after {
   transform: scaleX(1);
+  visibility: visible;
 }
 .hubNav button[aria-pressed="true"] {
-  color: var(--blue);
+  color: var(--ink);
   font-weight: 600;
 }
 .hub .tile {
@@ -53,7 +55,7 @@
   display: flex;
   gap: 20px;
   align-items: center;
-  background: linear-gradient(112deg, #0d2f54, #165a91 72%, #066875);
+  background: linear-gradient(112deg, #0a0a0a, #262626);
   color: white;
   border: 0;
 }
@@ -73,7 +75,7 @@
   border-radius: 50%;
 }
 .weekly p {
-  color: #d7e9f9;
+  color: #ddd;
   margin-top: 6px;
   max-width: 410px;
   font-size: 13px;
@@ -83,7 +85,7 @@
 }
 .weekly label {
   margin-left: auto;
-  color: #e3f6ff;
+  color: #eee;
   flex: none;
 }
 .meter {
@@ -97,7 +99,7 @@
 .meter b {
   display: grid;
   place-items: center;
-  background: #10395e;
+  background: #171717;
   width: 86%;
   height: 86%;
   border-radius: 50%;
@@ -138,7 +140,7 @@
   color: var(--ink);
   font-weight: 500;
   line-height: 1.55;
-  border-left: 3px solid var(--blue);
+  border-left: 3px solid var(--ink);
   padding: 9px 12px;
   background: var(--shade);
   border-radius: 0 6px 6px 0;
@@ -162,16 +164,14 @@
   justify-content: flex-start;
   gap: 9px;
   text-align: left;
-  padding: 4px 0;
+  padding: 7px 8px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .personLink span {
-  background: linear-gradient(135deg, #237eba, #364eb1);
   border-radius: 50%;
   width: 35px;
   height: 35px;
-  color: white;
   display: grid;
   place-items: center;
   font-size: 12px;
@@ -184,10 +184,7 @@
   margin-top: 3px;
   font-size: 11px;
 }
-.ideas .personLink:last-child span,
-.chain > div:nth-child(even) span:not(.wire span) {
-  background: linear-gradient(135deg, #12968f, #126778);
-}
+
 .ideas .personLink {
   flex: 1;
 }
@@ -196,7 +193,7 @@
 }
 .ideas .outline {
   margin-top: auto;
-  color: var(--blue);
+  color: var(--ink);
 }
 .ideas strong {
   color: var(--link);
@@ -260,16 +257,17 @@
   background: var(--surface);
   border: 1px solid var(--input);
   border-radius: 10px;
-  box-shadow: 0 3px 8px #0e2f5110;
+  box-shadow: 0 3px 8px #00000010;
 }
 .chain .personLink:hover {
-  border-color: var(--blue);
+  border-color: var(--ink);
 }
 .wire {
   display: grid;
   place-items: center;
   height: 56px;
-  background: linear-gradient(#4386ce, #36aaa4) no-repeat center/2px 100%;
+  background: linear-gradient(var(--input), var(--input)) no-repeat center/2px
+    100%;
 }
 .wire span {
   font-size: 12px;
@@ -296,11 +294,11 @@
 .app .stats button {
   border-radius: 11px;
   box-shadow:
-    0 2px 4px #0b315405,
-    0 6px 18px #072f5905;
+    0 2px 4px #00000005,
+    0 6px 18px #00000005;
 }
 .app .tile h3 > svg {
-  color: var(--blue);
+  color: var(--ink);
 }
 .app .stats button {
   background: linear-gradient(
@@ -310,24 +308,20 @@
   );
 }
 .app .stats button.chosen {
-  border-color: var(--blue);
+  border-color: var(--ink);
 }
 .app .chart i {
-  background: linear-gradient(0deg, #165cac, #399de9);
+  background: var(--ink);
   border-radius: 5px 5px 1px 1px;
 }
 .app .chart button:hover i {
-  background: #099d96;
+  background: var(--muted);
 }
 .top {
-  background: linear-gradient(
-    110deg,
-    var(--navy) 15%,
-    color-mix(in srgb, var(--navy), #086faf 30%)
-  );
+  background: var(--black);
 }
 .app :focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
 @media (min-width: 741px) and (max-width: 930px) {
@@ -339,11 +333,11 @@
   (pointer: coarse) and (max-height: 500px) and (max-width: 960px) {
   :root {
     --safe-top: env(safe-area-inset-top, 0px);
-    background: var(--navy);
+    background: var(--black);
   }
   body,
   #root {
-    background: var(--navy);
+    background: var(--black);
     margin: 0;
     overscroll-behavior: none;
   }
@@ -454,7 +448,7 @@
   }
   .app .bar {
     background: var(--surface);
-    box-shadow: 0 -4px 20px #0e294208;
+    box-shadow: 0 -4px 20px #00000008;
   }
   .bar .on svg {
     stroke-width: 2.4;
@@ -529,8 +523,8 @@
   @media (hover: hover) {
     .app .stats button:hover,
     .app .primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 14px #1675c322;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px #00000022;
     }
     .app .jump:hover {
       background: var(--shade);
@@ -565,7 +559,7 @@
 .directLink span {
   display: flex;
   align-items: center;
-  color: var(--blue);
+  color: var(--ink);
   gap: 4px;
 }
 .graph .pairing label {

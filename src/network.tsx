@@ -224,7 +224,7 @@ export function Dashboard({
                 <i
                   style={{
                     height: Math.max(2, (w.contacts.size / max) * 105),
-                    background: focus === w.from ? "#103f78" : undefined,
+                    background: focus === w.from ? "var(--muted)" : undefined,
                   }}
                 />
                 <small>

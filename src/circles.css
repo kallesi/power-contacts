@@ -50,7 +50,7 @@
 .circleShortcuts svg,
 .circlesPage h1 svg,
 .plans h1 svg {
-  color: var(--blue);
+  color: var(--ink);
 }
 .circleShortcuts button {
   font-size: 12px;
@@ -149,7 +149,7 @@
 }
 .circleMember[aria-pressed="true"] {
   background: var(--soft);
-  color: var(--blue);
+  color: var(--ink);
 }
 .circleRoster input,
 .plans input,
@@ -226,7 +226,7 @@
   font-size: 13px;
 }
 .guestResults button svg {
-  color: var(--blue);
+  color: var(--ink);
 }
 .guestResults small {
   font-size: 11px;
@@ -255,11 +255,11 @@
 }
 .steps svg {
   vertical-align: middle;
-  color: var(--blue);
+  color: var(--ink);
   width: 14px;
 }
 .steps .current {
-  color: white;
+  color: var(--on-action);
   background: var(--action);
 }
 .circlePicker > label {
@@ -305,7 +305,7 @@
 }
 .memberList > button {
   width: 100%;
-  color: var(--blue);
+  color: var(--ink);
 }
 .circleRoster {
   gap: 10px;
@@ -387,13 +387,13 @@
   }
 }
 .memberRow .quickAdd {
-  color: var(--blue);
+  color: var(--ink);
   min-height: 36px;
   font-size: 13px;
 }
 .profile .chips .addCircle {
   background: var(--soft);
-  color: var(--blue);
+  color: var(--ink);
   min-height: 27px;
   font-size: 12px;
 }

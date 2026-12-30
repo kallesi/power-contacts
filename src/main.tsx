@@ -101,6 +101,7 @@ import {
   resumeGoogle,
   rememberGoogle,
 } from "./vault";
+import "@fontsource-variable/geist";
 import "./style.css";
 import {
   Appearance,
@@ -119,14 +120,6 @@ import "./hub.css";
 import "./contactPanel.css";
 const filters = ["All contacts", "Unassigned", "Warmth"];
 const icons = [Users, Layers, Thermometer];
-const colors = [
-  "#7155b1",
-  "#b0642c",
-  "#128070",
-  "#2763ae",
-  "#a94a68",
-  "#496486",
-];
 const fields = [
   "name",
   "role",
@@ -144,9 +137,8 @@ const format = (s: string) =>
     year: "numeric",
   });
 function Avatar({ r }: { r: Row }) {
-  const c = colors[(r.name.charCodeAt(0) + r.name.length + 2) % 6];
   return (
-    <div className="avatar" style={{ "--tint": c } as React.CSSProperties}>
+    <div className="avatar">
       {r.name
         .split(/\s+/)
         .filter(Boolean)

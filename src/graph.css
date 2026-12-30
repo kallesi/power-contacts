@@ -69,8 +69,8 @@
 .overlaps button[aria-pressed="true"],
 .currentNeighbor {
   background: var(--soft);
-  color: var(--blue);
-  border-color: var(--blue);
+  color: var(--ink);
+  border-color: var(--ink);
 }
 .mapScene {
   background:
@@ -88,11 +88,11 @@
   background: var(--surface);
   padding: 3px;
   border-radius: 8px;
-  box-shadow: 0 2px 8px #082a491a;
+  box-shadow: 0 2px 8px #0000001a;
 }
 .mapTools button {
   padding: 6px;
-  color: var(--blue);
+  color: var(--ink);
   min-width: 32px;
 }
 .networkCanvas {
@@ -116,7 +116,7 @@
 .networkCanvas
   [role="button"]:is(:focus-visible, :hover)
   > :is(circle, rect):first-child {
-  stroke: var(--blue);
+  stroke: var(--ink);
   stroke-width: 3;
   stroke-opacity: 1;
 }
@@ -139,7 +139,7 @@
   pointer-events: none;
 }
 .networkEdge {
-  stroke: var(--blue);
+  stroke: var(--ink);
   stroke-width: 2.5;
   stroke-opacity: 0.56;
 }
@@ -175,7 +175,7 @@
   background: var(--well);
   padding: 4px 8px;
   border-radius: 7px;
-  color: var(--blue);
+  color: var(--ink);
 }
 .mapRoster button,
 .connectorRow {
@@ -196,9 +196,18 @@
   border-top: 1px solid var(--line);
   padding: 10px 0;
 }
+.knownPeople .pathCircles {
+  margin: 4px 0 0 52px;
+}
+.knownPeople .personLink > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .edgeLabel {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   font-size: 12px;
-  color: var(--blue);
+  color: var(--ink);
   background: var(--soft);
   max-width: 40%;
   text-align: left;
@@ -282,7 +291,7 @@
 }
 .heatScale button[aria-pressed="true"] {
   background: var(--soft);
-  box-shadow: inset 0 0 0 1px var(--blue);
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 .heatScale small {
   font-size: 11px;
@@ -370,9 +379,9 @@
   }
 }
 .graphNode[aria-pressed="true"] rect:first-of-type {
-  stroke: var(--blue);
+  stroke: var(--ink);
   stroke-width: 3;
-  filter: drop-shadow(0 2px 6px #2374cd77);
+  filter: drop-shadow(0 2px 6px #00000077);
 }
 .nodePreview {
   position: fixed;
@@ -388,7 +397,7 @@
   background: var(--surface);
   border: 1px solid var(--input);
   border-radius: 12px;
-  box-shadow: 0 10px 32px #05182e38;
+  box-shadow: 0 10px 32px #00000038;
   color: var(--secondary);
   font-size: 13px;
 }

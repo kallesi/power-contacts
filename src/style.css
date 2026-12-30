@@ -9,7 +9,8 @@
 :root {
   overscroll-behavior-x: none;
   font:
-    13px -apple-system,
+    13px "Geist Variable",
+    -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     Arial,
@@ -144,7 +145,7 @@ small {
 }
 .top {
   grid-column: 1/-1;
-  background: var(--navy);
+  background: var(--black);
   color: white;
   padding: 0 20px;
   gap: 24px;
@@ -153,7 +154,7 @@ small {
   flex: none;
 }
 .top h2 svg {
-  color: #74c0ff;
+  color: #fff;
   width: 20px;
   height: 20px;
 }
@@ -162,12 +163,13 @@ small {
   gap: 12px;
   white-space: nowrap;
   font-size: 12px;
-  color: #d4e4f6;
+  color: #e5e5e5;
 }
 .account button:hover {
   background: #ffffff18;
 }
 .account .primary {
+  color: white;
   background: #ffffff16;
   border: 1px solid #ffffff44;
   min-height: 28px;
@@ -208,10 +210,10 @@ small {
   outline: none;
 }
 .search input::placeholder {
-  color: #c7d4e3;
+  color: #ccc;
 }
 .search:focus-within {
-  box-shadow: 0 0 0 2px #81b9fa;
+  box-shadow: 0 0 0 2px #fff;
 }
 .search button {
   padding: 3px;
@@ -225,7 +227,7 @@ form {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #b3c2d377 transparent;
+  scrollbar-color: #8886 transparent;
 }
 nav {
   grid-column: 1/-1;
@@ -233,7 +235,7 @@ nav {
   align-items: stretch;
   background: var(--surface);
   padding: 0 12px;
-  border-bottom: 2px solid var(--blue);
+  border-bottom: 1px solid var(--line);
   gap: 1px;
 }
 nav button {
@@ -246,7 +248,8 @@ nav button {
   flex: none;
 }
 nav button.on {
-  box-shadow: inset 0 3px var(--blue);
+  box-shadow: inset 0 -2px var(--ink);
+  background: transparent;
 }
 nav button.launcher {
   color: var(--muted);
@@ -266,7 +269,7 @@ fieldset button {
 .active,
 .info a,
 form a {
-  color: var(--blue);
+  color: var(--ink);
 }
 nav .on,
 fieldset .on,
@@ -275,7 +278,7 @@ fieldset .on,
   font-weight: 600;
 }
 .on svg {
-  color: var(--blue);
+  color: var(--ink);
 }
 .count {
   margin-left: auto;
@@ -290,13 +293,13 @@ i {
   flex: none;
 }
 .primary {
-  color: white;
+  color: var(--on-action);
   background: var(--action);
   justify-content: center;
   font-weight: 600;
 }
 .primary:hover {
-  background: #07529f;
+  background: light-dark(#303030, #ddd);
 }
 .outline,
 .actions > * {
@@ -349,13 +352,14 @@ header .primary {
   font-weight: 600;
   color: var(--secondary);
   justify-content: flex-start;
-  padding: 0;
+  padding: 0 6px;
+  margin-inline: -6px 0;
   gap: 4px;
   min-height: 34px;
 }
 .thead svg {
   width: 13px;
-  color: var(--blue);
+  color: var(--ink);
 }
 .line {
   border-bottom: 1px solid var(--line);
@@ -372,7 +376,7 @@ header .primary {
 }
 .line.selected {
   background: var(--soft);
-  box-shadow: inset 3px 0 var(--blue);
+  box-shadow: inset 3px 0 var(--ink);
 }
 .person:hover {
   background: none;
@@ -424,7 +428,7 @@ header .primary {
 }
 main {
   border-left: 1px solid var(--line);
-  box-shadow: -3px 0 9px #263e5a05;
+  box-shadow: -3px 0 9px #00000005;
 }
 .cover {
   display: flex;
@@ -439,7 +443,7 @@ main {
   font-size: 13px;
 }
 .cover button {
-  color: var(--blue);
+  color: var(--ink);
 }
 .cover button[title] {
   color: var(--muted);
@@ -515,7 +519,7 @@ main {
   border-bottom: 2px solid transparent;
 }
 .tabs .active {
-  color: var(--blue);
+  color: var(--ink);
   border-color: currentColor;
 }
 .cards {
@@ -666,10 +670,16 @@ form a {
 .link {
   font-size: 12px;
   gap: 4px;
-  padding: 5px 0;
+  padding: 5px 7px;
+}
+.event > .link,
+.cards section > .link,
+.reminderRow .link {
+  margin-left: -7px;
 }
 h3 .link {
   margin-left: auto;
+  margin-right: -7px;
 }
 .empty {
   display: grid;
@@ -688,7 +698,7 @@ h3 .link {
 .shade {
   position: fixed;
   inset: 0;
-  background: #142b4459;
+  background: #00000059;
   display: grid;
   place-items: center;
   z-index: 5;
@@ -699,7 +709,7 @@ form {
   max-height: 92dvh;
   background: var(--surface);
   padding: 0 20px 20px;
-  box-shadow: 0 10px 60px #102b4930;
+  box-shadow: 0 10px 60px #00000030;
 }
 form header {
   position: sticky;
@@ -744,7 +754,7 @@ aside {
   bottom: 80px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--navy);
+  background: var(--black);
   color: white;
   border-radius: 6px;
   padding: 10px 15px;
@@ -905,10 +915,12 @@ aside {
     background: var(--shade);
   }
   .bar button {
+    flex: 1;
+    white-space: nowrap;
     flex-direction: column;
     gap: 4px;
-    font-size: 11px;
-    padding: 6px;
+    font-size: clamp(10px, 2.85vw, 11px);
+    padding: 6px 1px;
     color: var(--muted);
   }
   .bar svg {
@@ -916,11 +928,11 @@ aside {
     height: 20px;
   }
   .bar .on {
-    color: var(--blue);
+    color: var(--ink);
   }
   .cover {
     padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
-    background: var(--navy);
+    background: var(--black);
     color: white;
   }
   .cover button,
@@ -991,10 +1003,10 @@ aside {
 
 nav .quickLog {
   margin-left: auto;
-  color: var(--blue);
+  color: var(--ink);
 }
 .bar .quickLog {
-  color: var(--blue);
+  color: var(--ink);
 }
 .quickLog:disabled {
   opacity: 0.55;

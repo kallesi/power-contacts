@@ -38,7 +38,7 @@
   border: 1px solid var(--input);
   background: var(--surface);
   padding: 4px;
-  box-shadow: 0 6px 26px #001a3a29;
+  box-shadow: 0 6px 26px #00000029;
   color: var(--ink);
   font-size: 14px;
 }
@@ -60,7 +60,7 @@
   color: var(--muted);
 }
 .pickerMenu [aria-selected="true"] {
-  color: var(--blue);
+  color: var(--ink);
   font-weight: 600;
 }
 .pickerMenu > div:hover,

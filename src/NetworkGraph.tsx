@@ -624,7 +624,7 @@ export function NetworkGraph({
                     height={height}
                     rx={6}
                     fill="var(--surface)"
-                    stroke={focus === p.id ? "var(--blue)" : "var(--input)"}
+                    stroke={focus === p.id ? "var(--ink)" : "var(--input)"}
                     strokeWidth={focus === p.id ? 3 : 1.5}
                   />
                   {colors.map((color, i) => (

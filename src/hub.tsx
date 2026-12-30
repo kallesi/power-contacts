@@ -156,7 +156,7 @@ function Outreach({
           className="meter"
           style={{
             background:
-              "conic-gradient(#42dfcd " +
+              "conic-gradient(#fafafa " +
               Math.min(100, (reached.size / goal) * 100) +
               "%,#ffffff30 0)",
           }}

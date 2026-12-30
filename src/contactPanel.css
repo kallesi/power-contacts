@@ -100,7 +100,7 @@
     min-height: 0;
   }
   .cardRail:hover {
-    color: var(--blue);
+    color: var(--ink);
     background: var(--soft);
   }
   .cardRail span {
@@ -134,7 +134,7 @@
   }
   .profile .cover .minimizeCard:hover {
     background: var(--hover);
-    color: var(--blue);
+    color: var(--ink);
   }
 }
 @media (min-width: 741px) and (prefers-reduced-motion: no-preference) {

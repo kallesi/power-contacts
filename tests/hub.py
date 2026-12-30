@@ -23,6 +23,14 @@ with sync_playwright() as pw:
     assert p.locator('.cover').bounding_box()['y']>=59
     hit('Network')
     assert p.locator('.knownPeople .personLink').count()==4
+    # The hover background must leave space around both the avatar and the name.
+    assert p.locator('.knownPeople .personLink').evaluate_all('''buttons =>
+        buttons.every(button => {
+            const row = button.getBoundingClientRect()
+            const avatar = button.querySelector('span').getBoundingClientRect()
+            const name = button.querySelector('b').getBoundingClientRect()
+            return avatar.left >= row.left + 6 && name.right <= row.right - 6
+        })''')
     contact('Find a connection','daniel')
     p.get_by_text('Connected through',exact=False).wait_for()
     hit('Record link')
