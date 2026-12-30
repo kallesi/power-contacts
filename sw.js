@@ -1,6 +1,6 @@
 
-const key='power-contacts-1798618868957'
-self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(["./192.png","./512.png","./Geist-LICENSE.txt","./app.webmanifest","./index.html","./mark.svg","./assets/geist-cyrillic-ext-wght-normal-BOzIcAHo.woff2","./assets/geist-cyrillic-wght-normal-zH2VbvRe.woff2","./assets/geist-extra-wght-normal-sR1lNtJs.woff2","./assets/geist-latin-ext-wght-normal-uV_q8Aq_.woff2","./assets/geist-latin-wght-normal-vyGq5Bj8.woff2","./assets/geist-vietnamese-wght-normal-B4mEViZ6.woff2","./assets/index-B0zJ7ZMc.css","./assets/index-DT-DEYzk.js"].map(url=>new Request(url,{cache:'reload'})))))
+const key='power-contacts-1798619057912'
+self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(["./192.png","./512.png","./Geist-LICENSE.txt","./app.webmanifest","./index.html","./mark.svg","./assets/geist-cyrillic-ext-wght-normal-BOzIcAHo.woff2","./assets/geist-cyrillic-wght-normal-zH2VbvRe.woff2","./assets/geist-extra-wght-normal-sR1lNtJs.woff2","./assets/geist-latin-ext-wght-normal-uV_q8Aq_.woff2","./assets/geist-latin-wght-normal-vyGq5Bj8.woff2","./assets/geist-vietnamese-wght-normal-B4mEViZ6.woff2","./assets/index-BqekaECg.js","./assets/index-D70EleS8.css"].map(url=>new Request(url,{cache:'reload'})))))
 self.onmessage=e=>{if(e.data==='APPLY_UPDATE')e.waitUntil(self.skipWaiting())}
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('power-contacts-')&&k!==key).map(k=>caches.delete(k)))).then(()=>clients.claim()))
 self.onfetch=e=>{
